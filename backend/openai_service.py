@@ -11,6 +11,7 @@ from openai import OpenAI
 from backend.config import OPENAI_API_KEY, OPENAI_MODEL, PROMPTS_DIR, DATA_DIR
 from backend.models import BacklinkSuggestion
 from backend.logging_config import get_logger
+from backend.file_operations import safe_read_json, update_json_file
 
 logger = get_logger(__name__)
 
@@ -174,14 +175,15 @@ class OpenAIBacklinkService:
             raise FileNotFoundError(f"Article file not found: {filepath}")
         
         # Read existing article data
-        with open(filepath, 'r', encoding='utf-8') as f:
-            article_data = json.load(f)
+        article_data = safe_read_json(filepath)
         
         # Update with backlinks
         article_data["backlinks"] = [bl.dict() for bl in backlinks]
         article_data["backlinks_generated_at"] = datetime.now().isoformat()
         
-        # Write back to file
-        with open(filepath, 'w', encoding='utf-8') as f:
-            json.dump(article_data, f, ensure_ascii=False, indent=2)
+        # Write back to file atomically
+        update_json_file(filepath, {
+            "backlinks": article_data["backlinks"],
+            "backlinks_generated_at": article_data["backlinks_generated_at"]
+        })
 

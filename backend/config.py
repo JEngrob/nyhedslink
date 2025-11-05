@@ -33,6 +33,20 @@ API_PORT = int(os.getenv("API_PORT", "8000"))
 DEBUG = os.getenv("DEBUG", "false").lower() == "true"
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
+# Security configuration
+API_KEY = os.getenv("API_KEY")
+REQUIRE_API_KEY = os.getenv("REQUIRE_API_KEY", "false").lower() == "true"
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:5173").split(",")
+MAX_REQUEST_SIZE = int(os.getenv("MAX_REQUEST_SIZE", "10485760"))  # 10MB default
+
+# Rate limiting (requests per minute)
+RATE_LIMIT_SCRAPE = int(os.getenv("RATE_LIMIT_SCRAPE", "10"))
+RATE_LIMIT_BACKLINKS = int(os.getenv("RATE_LIMIT_BACKLINKS", "60"))
+
+# Timeout configuration (seconds)
+SITEMAP_TIMEOUT = int(os.getenv("SITEMAP_TIMEOUT", "30"))
+ARTICLE_TIMEOUT = int(os.getenv("ARTICLE_TIMEOUT", "30"))
+
 # Prompt template directory
 PROMPTS_DIR = BASE_DIR / "backend" / "prompts"
 

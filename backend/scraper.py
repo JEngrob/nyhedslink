@@ -11,10 +11,11 @@ from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
 import html2text
 
-from backend.config import SITEMAP_URL, DATA_DIR, MAX_SCRAPE_LIMIT
+from backend.config import SITEMAP_URL, DATA_DIR, MAX_SCRAPE_LIMIT, SITEMAP_TIMEOUT, ARTICLE_TIMEOUT
 from backend.models import NewsArticle
 from backend.logging_config import get_logger
 from backend.utils import parse_date_string, get_year_month_from_date
+from backend.file_operations import atomic_write_json
 
 logger = get_logger(__name__)
 
@@ -43,7 +44,7 @@ class NewsScraper:
         if limit is None:
             limit = MAX_SCRAPE_LIMIT
         try:
-            response = self.session.get(SITEMAP_URL, timeout=30)
+            response = self.session.get(SITEMAP_URL, timeout=SITEMAP_TIMEOUT)
             response.raise_for_status()
             
             # Parse XML
@@ -115,7 +116,7 @@ class NewsScraper:
             A NewsArticle object or None if scraping fails
         """
         try:
-            response = self.session.get(url, timeout=30)
+            response = self.session.get(url, timeout=ARTICLE_TIMEOUT)
             response.raise_for_status()
             
             soup = BeautifulSoup(response.content, 'html.parser')
@@ -200,7 +201,7 @@ class NewsScraper:
             if '<' in decoded or '>' in decoded:
                 decoded = BeautifulSoup(decoded, 'html.parser').get_text()
             return decoded
-        except:
+        except Exception:
             return text
     
     def _extract_title(self, soup: BeautifulSoup) -> str:
@@ -356,7 +357,7 @@ class NewsScraper:
                     # Skip if already removed
                     try:
                         text = heading.get_text(strip=True).lower()
-                    except:
+                    except Exception:
                         continue
                     if 'seneste' in text and 'nyt' in text:
                         headings_to_remove.append(heading)
@@ -366,7 +367,7 @@ class NewsScraper:
                     # Skip if already removed
                     try:
                         parent = heading.parent
-                    except:
+                    except Exception:
                         continue
                     
                     # If parent is a section/div, check if we should remove the whole parent
@@ -377,7 +378,7 @@ class NewsScraper:
                             if 'seneste' in parent_text and 'nyt' in parent_text:
                                 parent.decompose()
                                 continue
-                        except:
+                        except Exception:
                             pass
                     
                     # Otherwise, remove heading and all following siblings until next major heading
@@ -392,7 +393,7 @@ class NewsScraper:
                                 break
                             current.decompose()
                             current = next_sibling
-                        except:
+                        except Exception:
                             break
                 
                 # Method 3: Remove news card lists that are "Seneste nyt" sections
@@ -681,7 +682,7 @@ class NewsScraper:
             slug = re.sub(r'[^\w\-]', '-', article.title.lower())[:100]
         
         # Ensure slug is not too long and has proper extension
-        slug = slug[:100] if len(slug) <= 100 else slug[:100]
+        slug = slug[:100]  # Ensure max 100 chars
         if not slug.endswith('.json'):
             filename = f"{slug}.json"
         else:
@@ -689,9 +690,8 @@ class NewsScraper:
         
         filepath = article_dir / filename
         
-        # Save as JSON
-        with open(filepath, 'w', encoding='utf-8') as f:
-            json.dump(article.model_dump(), f, ensure_ascii=False, indent=2)
+        # Save as JSON atomically (prevents race conditions)
+        atomic_write_json(filepath, article.model_dump(), ensure_ascii=False, indent=2)
         
         return filepath
     
