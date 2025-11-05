@@ -1,0 +1,225 @@
+"""FastAPI application for Randers news scraper."""
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from typing import List, Optional
+from pathlib import Path
+import json
+from datetime import datetime
+from urllib.parse import unquote
+
+from backend.scraper import NewsScraper
+from backend.config import DATA_DIR
+from backend.models import NewsArticle
+from backend.openai_service import OpenAIBacklinkService
+
+app = FastAPI(title="Randers News Scraper API")
+
+# Ensure UTF-8 encoding for all responses
+@app.middleware("http")
+async def add_charset_header(request, call_next):
+    response = await call_next(request)
+    if response.headers.get("content-type", "").startswith("application/json"):
+        response.headers["content-type"] = "application/json; charset=utf-8"
+    return response
+
+# Enable CORS for React frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000", "http://localhost:5173"],  # React default ports
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/")
+def read_root():
+    """Root endpoint."""
+    return {"message": "Randers News Scraper API"}
+
+
+@app.post("/api/scrape")
+def start_scraping():
+    """Start scraping news articles from sitemap."""
+    try:
+        scraper = NewsScraper()
+        results = scraper.scrape_all()
+        return {
+            "status": "success",
+            "message": "Scraping completed",
+            "results": results
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Scraping failed: {str(e)}")
+
+
+@app.get("/api/news")
+def list_news(year: Optional[int] = None, month: Optional[int] = None):
+    """
+    List all scraped news articles.
+    
+    Args:
+        year: Filter by year (optional)
+        month: Filter by month (optional)
+    
+    Returns:
+        List of news articles
+    """
+    articles = []
+    
+    if year and month:
+        # Specific year/month
+        news_dir = DATA_DIR / str(year) / f"{month:02d}"
+        if news_dir.exists():
+            for json_file in news_dir.glob("*.json"):
+                try:
+                    with open(json_file, 'r', encoding='utf-8') as f:
+                        articles.append(json.load(f))
+                except Exception as e:
+                    print(f"Error reading {json_file}: {e}")
+    elif year:
+        # All months in year
+        year_dir = DATA_DIR / str(year)
+        if year_dir.exists():
+            for month_dir in year_dir.iterdir():
+                if month_dir.is_dir():
+                    for json_file in month_dir.glob("*.json"):
+                        try:
+                            with open(json_file, 'r', encoding='utf-8') as f:
+                                articles.append(json.load(f))
+                        except Exception as e:
+                            print(f"Error reading {json_file}: {e}")
+    else:
+        # All articles
+        for year_dir in DATA_DIR.iterdir():
+            if year_dir.is_dir() and year_dir.name.isdigit():
+                for month_dir in year_dir.iterdir():
+                    if month_dir.is_dir():
+                        for json_file in month_dir.glob("*.json"):
+                            try:
+                                with open(json_file, 'r', encoding='utf-8') as f:
+                                    articles.append(json.load(f))
+                            except Exception as e:
+                                print(f"Error reading {json_file}: {e}")
+    
+    # Sort articles by publication_date (newest first)
+    def get_sort_key(article):
+        """Get sort key for article based on publication_date."""
+        pub_date = article.get("publication_date")
+        if not pub_date:
+            # If no publication date, use last_modified or scraped_at as fallback
+            pub_date = article.get("last_modified") or article.get("scraped_at")
+        if not pub_date:
+            return datetime.min
+        
+        try:
+            # Parse ISO format date string
+            if 'T' in pub_date:
+                return datetime.fromisoformat(pub_date.replace('Z', '+00:00'))
+            else:
+                return datetime.strptime(pub_date[:10], '%Y-%m-%d')
+        except:
+            return datetime.min
+    
+    articles.sort(key=get_sort_key, reverse=True)
+    
+    return {
+        "count": len(articles),
+        "articles": articles
+    }
+
+
+@app.get("/api/news/stats")
+def get_stats():
+    """Get statistics about scraped news."""
+    stats = {}
+    total_articles = 0
+    
+    for year_dir in DATA_DIR.iterdir():
+        if year_dir.is_dir() and year_dir.name.isdigit():
+            year = year_dir.name
+            stats[year] = {}
+            year_total = 0
+            
+            for month_dir in year_dir.iterdir():
+                if month_dir.is_dir():
+                    month = month_dir.name
+                    count = len(list(month_dir.glob("*.json")))
+                    stats[year][month] = count
+                    year_total += count
+            
+            stats[year]['total'] = year_total
+            total_articles += year_total
+    
+    return {
+        "total_articles": total_articles,
+        "by_year_month": stats
+    }
+
+
+@app.get("/api/news/{year}/{month}/{filename:path}")
+def get_article(year: int, month: int, filename: str):
+    """Get a specific news article by year, month, and filename."""
+    # URL decode filename in case it's encoded
+    filename = unquote(filename)
+    filepath = DATA_DIR / str(year) / f"{month:02d}" / filename
+    
+    if not filepath.exists():
+        raise HTTPException(status_code=404, detail="Article not found")
+    
+    try:
+        with open(filepath, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error reading article: {str(e)}")
+
+
+@app.post("/api/news/{year}/{month}/{filename:path}/backlinks")
+def generate_backlinks(year: int, month: int, filename: str):
+    """Generate backlinks for a specific news article."""
+    # URL decode filename in case it's encoded
+    filename = unquote(filename)
+    filepath = DATA_DIR / str(year) / f"{month:02d}" / filename
+    
+    if not filepath.exists():
+        raise HTTPException(status_code=404, detail="Article not found")
+    
+    try:
+        # Read article data
+        with open(filepath, 'r', encoding='utf-8') as f:
+            article_data = json.load(f)
+        
+        # Extract article information
+        article_title = article_data.get("title", "")
+        article_teaser = article_data.get("teaser", "")
+        article_content = article_data.get("content_markdown", "")
+        
+        if not article_title or not article_content:
+            raise HTTPException(status_code=400, detail="Article missing required fields")
+        
+        # Generate backlinks
+        service = OpenAIBacklinkService()
+        backlinks = service.generate_backlinks(
+            article_title=article_title,
+            article_teaser=article_teaser,
+            article_content=article_content
+        )
+        
+        # Save backlinks to article file
+        service.save_backlinks_to_article(year, month, filename, backlinks)
+        
+        # Return backlinks
+        return {
+            "status": "success",
+            "message": f"Generated {len(backlinks)} backlinks",
+            "backlinks": [bl.dict() for bl in backlinks]
+        }
+        
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error generating backlinks: {str(e)}")
+
