@@ -10,6 +10,9 @@ from openai import OpenAI
 
 from backend.config import OPENAI_API_KEY, OPENAI_MODEL, PROMPTS_DIR, DATA_DIR
 from backend.models import BacklinkSuggestion
+from backend.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 
 class OpenAIBacklinkService:
@@ -18,9 +21,11 @@ class OpenAIBacklinkService:
     def __init__(self):
         """Initialize OpenAI client."""
         if not OPENAI_API_KEY:
+            logger.error("OPENAI_API_KEY not found in environment variables")
             raise ValueError("OPENAI_API_KEY not found in environment variables")
         self.client = OpenAI(api_key=OPENAI_API_KEY)
         self.model = OPENAI_MODEL
+        logger.debug(f"OpenAI service initialized with model: {self.model}")
     
     def load_prompt_template(self) -> str:
         """Load prompt template from markdown file."""
@@ -79,15 +84,17 @@ class OpenAIBacklinkService:
     def generate_backlinks(self, article_title: str, article_teaser: str, article_content: str) -> List[BacklinkSuggestion]:
         """
         Generate backlinks for an article using OpenAI.
-        
+
         Args:
             article_title: Article title
             article_teaser: Article teaser
             article_content: Article content in markdown
-            
+
         Returns:
             List of backlink suggestions
         """
+        logger.info(f"Generating backlinks for article: {article_title}")
+
         # Load and format prompt
         template = self.load_prompt_template()
         prompt = self.format_prompt(template, article_title, article_teaser or "", article_content)
@@ -118,29 +125,37 @@ class OpenAIBacklinkService:
             
             # Parse JSON response
             result = self.extract_json_from_response(content)
-            
+
             if not result or "backlinks" not in result:
+                logger.error("Invalid response format from OpenAI")
                 raise ValueError("Invalid response format from OpenAI")
-            
+
             # Validate and filter backlinks
             validated_backlinks = []
+            rejected_count = 0
             for backlink_data in result["backlinks"]:
                 if "url" not in backlink_data or "anchor_text" not in backlink_data or "description" not in backlink_data:
+                    logger.warning(f"Skipping backlink with missing fields: {backlink_data}")
+                    rejected_count += 1
                     continue
-                
+
                 url = backlink_data["url"]
                 if not self.validate_randers_domain(url):
+                    logger.warning(f"Skipping backlink with invalid domain: {url}")
+                    rejected_count += 1
                     continue
-                
+
                 validated_backlinks.append(BacklinkSuggestion(
                     url=url,
                     description=backlink_data["description"],
                     anchor_text=backlink_data["anchor_text"]
                 ))
-            
+
+            logger.info(f"Generated {len(validated_backlinks)} valid backlinks ({rejected_count} rejected)")
             return validated_backlinks
-            
+
         except Exception as e:
+            logger.error(f"Error generating backlinks: {str(e)}", exc_info=True)
             raise Exception(f"Error generating backlinks: {str(e)}")
     
     def save_backlinks_to_article(self, year: int, month: int, filename: str, backlinks: List[BacklinkSuggestion]) -> None:

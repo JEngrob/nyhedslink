@@ -55,3 +55,4 @@ Thumbs.db
 # Log files
 *.log
 *.err.log
+logs/

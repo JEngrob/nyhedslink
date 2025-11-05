@@ -20,14 +20,27 @@ BASE_URL = "https://www.randers.dk"
 
 # OpenAI configuration
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")  # Default to gpt-4o, try gpt-5.0 if available
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")  # Default to gpt-4o
+
+# Scraping configuration
+MAX_SCRAPE_LIMIT = int(os.getenv("MAX_SCRAPE_LIMIT", "100"))
+
+# API configuration
+API_HOST = os.getenv("API_HOST", "0.0.0.0")
+API_PORT = int(os.getenv("API_PORT", "8000"))
+
+# Logging configuration
+DEBUG = os.getenv("DEBUG", "false").lower() == "true"
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
 # Prompt template directory
 PROMPTS_DIR = BASE_DIR / "backend" / "prompts"
 
-# Ensure data directory exists
-DATA_DIR.mkdir(parents=True, exist_ok=True)
+# Logs directory
+LOGS_DIR = BASE_DIR / "logs"
 
-# Ensure prompts directory exists
+# Ensure directories exist
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 PROMPTS_DIR.mkdir(parents=True, exist_ok=True)
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
 

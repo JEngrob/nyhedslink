@@ -12,8 +12,16 @@ from backend.scraper import NewsScraper
 from backend.config import DATA_DIR
 from backend.models import NewsArticle
 from backend.openai_service import OpenAIBacklinkService
+from backend.logging_config import setup_logging, get_logger
+from backend.utils import get_sort_key_from_article
+
+# Initialize logging
+setup_logging()
+logger = get_logger(__name__)
 
 app = FastAPI(title="Randers News Scraper API")
+
+logger.info("Starting Randers News Scraper API")
 
 # Ensure UTF-8 encoding for all responses
 @app.middleware("http")
@@ -42,15 +50,18 @@ def read_root():
 @app.post("/api/scrape")
 def start_scraping():
     """Start scraping news articles from sitemap."""
+    logger.info("Scraping started via API")
     try:
         scraper = NewsScraper()
         results = scraper.scrape_all()
+        logger.info(f"Scraping completed: {results}")
         return {
             "status": "success",
             "message": "Scraping completed",
             "results": results
         }
     except Exception as e:
+        logger.error(f"Scraping failed: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Scraping failed: {str(e)}")
 
 
@@ -77,7 +88,7 @@ def list_news(year: Optional[int] = None, month: Optional[int] = None):
                     with open(json_file, 'r', encoding='utf-8') as f:
                         articles.append(json.load(f))
                 except Exception as e:
-                    print(f"Error reading {json_file}: {e}")
+                    logger.error(f"Error reading {json_file}: {e}")
     elif year:
         # All months in year
         year_dir = DATA_DIR / str(year)
@@ -89,7 +100,7 @@ def list_news(year: Optional[int] = None, month: Optional[int] = None):
                             with open(json_file, 'r', encoding='utf-8') as f:
                                 articles.append(json.load(f))
                         except Exception as e:
-                            print(f"Error reading {json_file}: {e}")
+                            logger.error(f"Error reading {json_file}: {e}")
     else:
         # All articles
         for year_dir in DATA_DIR.iterdir():
@@ -101,28 +112,10 @@ def list_news(year: Optional[int] = None, month: Optional[int] = None):
                                 with open(json_file, 'r', encoding='utf-8') as f:
                                     articles.append(json.load(f))
                             except Exception as e:
-                                print(f"Error reading {json_file}: {e}")
+                                logger.error(f"Error reading {json_file}: {e}")
     
     # Sort articles by publication_date (newest first)
-    def get_sort_key(article):
-        """Get sort key for article based on publication_date."""
-        pub_date = article.get("publication_date")
-        if not pub_date:
-            # If no publication date, use last_modified or scraped_at as fallback
-            pub_date = article.get("last_modified") or article.get("scraped_at")
-        if not pub_date:
-            return datetime.min
-        
-        try:
-            # Parse ISO format date string
-            if 'T' in pub_date:
-                return datetime.fromisoformat(pub_date.replace('Z', '+00:00'))
-            else:
-                return datetime.strptime(pub_date[:10], '%Y-%m-%d')
-        except:
-            return datetime.min
-    
-    articles.sort(key=get_sort_key, reverse=True)
+    articles.sort(key=get_sort_key_from_article, reverse=True)
     
     return {
         "count": len(articles),

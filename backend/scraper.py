@@ -11,8 +11,12 @@ from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
 import html2text
 
-from backend.config import SITEMAP_URL, DATA_DIR
+from backend.config import SITEMAP_URL, DATA_DIR, MAX_SCRAPE_LIMIT
 from backend.models import NewsArticle
+from backend.logging_config import get_logger
+from backend.utils import parse_date_string, get_year_month_from_date
+
+logger = get_logger(__name__)
 
 
 class NewsScraper:
@@ -24,18 +28,20 @@ class NewsScraper:
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         })
     
-    def get_sitemap_urls(self, limit: int = 100) -> List[Tuple[str, Optional[str]]]:
+    def get_sitemap_urls(self, limit: int = None) -> List[Tuple[str, Optional[str]]]:
         """
         Fetch and parse sitemap.xml to extract news article URLs.
         Returns the N most recent articles sorted by lastmod date.
-        
+
         Args:
-            limit: Maximum number of articles to return (default: 100)
-        
+            limit: Maximum number of articles to return (default: MAX_SCRAPE_LIMIT from config)
+
         Returns:
             List of tuples containing (url, lastmod) for each news article,
             sorted by lastmod date (newest first), limited to 'limit' items.
         """
+        if limit is None:
+            limit = MAX_SCRAPE_LIMIT
         try:
             response = self.session.get(SITEMAP_URL, timeout=30)
             response.raise_for_status()
@@ -63,16 +69,9 @@ class NewsScraper:
             # Handle None lastmod by putting them last
             def sort_key(item):
                 url, lastmod = item
-                if lastmod is None:
-                    return datetime.min
-                try:
-                    if 'T' in lastmod:
-                        return datetime.fromisoformat(lastmod.replace('Z', '+00:00'))
-                    else:
-                        return datetime.strptime(lastmod[:10], '%Y-%m-%d')
-                except:
-                    return datetime.min
-            
+                date_obj = parse_date_string(lastmod)
+                return date_obj if date_obj else datetime.min
+
             urls.sort(key=sort_key, reverse=True)
             
             # Return only the N most recent
@@ -132,21 +131,21 @@ class NewsScraper:
                         'text': hx_text,
                         'level': level
                     })
-            
-            print(f"DEBUG: Found {len(all_headings)} headings (h2/h3) in original HTML")
-            for h in all_headings[:5]:
-                print(f"  - {h['text'][:60]}")
-            print(f"DEBUG: all_headings content: {all_headings}")
+
+            logger.debug(f"Found {len(all_headings)} headings (h2/h3) in original HTML")
+            if all_headings:
+                for h in all_headings[:5]:
+                    logger.debug(f"  Heading: {h['text'][:60]}")
+                logger.debug(f"All headings: {all_headings}")
             
             title = self._extract_title(soup)
             publication_date = self._extract_publication_date(soup)
             teaser = self._extract_teaser(soup)
             content = self._extract_content(soup, all_headings)  # Pass headings to content extraction
-            
+
             # Validate that we got content
             if not content or len(content.strip()) < 50:
-                print(f"Warning: No or insufficient content extracted from {url}")
-                # Don't fail, but log a warning
+                logger.warning(f"No or insufficient content extracted from {url}")
             
             # Fix HTML entities in title and teaser
             title = self._fix_html_entities(title)
@@ -155,21 +154,10 @@ class NewsScraper:
             
             # Use lastmod from sitemap if available
             last_modified = lastmod or publication_date
-            
+
             # Determine year and month from last_modified or publication_date
-            date_str = last_modified or publication_date or datetime.now().isoformat()
-            try:
-                if 'T' in date_str:
-                    date_obj = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
-                else:
-                    date_obj = datetime.strptime(date_str[:10], '%Y-%m-%d')
-                year = date_obj.year
-                month = date_obj.month
-            except:
-                # Fallback to current date
-                now = datetime.now()
-                year = now.year
-                month = now.month
+            date_str = last_modified or publication_date
+            year, month = get_year_month_from_date(date_str)
             
             scraped_at = datetime.now().isoformat()
             
@@ -186,9 +174,7 @@ class NewsScraper:
             )
             
         except Exception as e:
-            print(f"Error scraping {url}: {str(e)}")
-            import traceback
-            traceback.print_exc()
+            logger.error(f"Error scraping {url}: {str(e)}", exc_info=True)
             return None
     
     def _fix_html_entities(self, text: str) -> str:
@@ -522,10 +508,10 @@ class NewsScraper:
                         'level': level
                     })
         
-        # Debug: print found/provided headings
+        # Log found/provided headings
         if headings_info:
-            print(f"Processing {len(headings_info)} headings")
-            print(f"DEBUG: headings_info content: {headings_info}")
+            logger.debug(f"Processing {len(headings_info)} headings")
+            logger.debug(f"Headings info: {headings_info}")
         
         # Convert HTML to markdown using html2text
         h = html2text.HTML2Text()
@@ -540,7 +526,7 @@ class NewsScraper:
         h.default_image_alt = ""
         
         markdown = h.handle(html_decoded)
-        print(f"DEBUG: Markdown after html2text:\n{markdown[:500]}") # Print first 500 chars of markdown
+        logger.debug(f"Markdown after html2text (first 500 chars):\n{markdown[:500]}")
 
         # CRITICAL: Manually rebuild markdown with headings
         # The issue is that html2text might not preserve all headings properly
@@ -722,61 +708,52 @@ class NewsScraper:
         """
         # Clear existing scrapes if requested
         if clear_existing:
-            print("Clearing existing scraped articles...")
+            logger.info("Clearing existing scraped articles...")
             try:
                 import shutil
                 if DATA_DIR.exists():
                     shutil.rmtree(DATA_DIR)
                     DATA_DIR.mkdir(parents=True, exist_ok=True)
-                print("Existing articles cleared.")
+                logger.info("Existing articles cleared.")
             except Exception as e:
-                print(f"Warning: Could not clear existing articles: {e}")
-        
-        print("Fetching sitemap...")
-        urls = self.get_sitemap_urls(limit=100)
-        print(f"Found {len(urls)} news URLs (100 most recent from /nyheder/)")
+                logger.warning(f"Could not clear existing articles: {e}")
+
+        logger.info("Fetching sitemap...")
+        urls = self.get_sitemap_urls(limit=MAX_SCRAPE_LIMIT)
+        logger.info(f"Found {len(urls)} news URLs (most recent from /nyheder/)")
         
         scraped = 0
         failed = 0
         skipped = 0
         
         for i, (url, lastmod) in enumerate(urls, 1):
-            print(f"Scraping {i}/{len(urls)}: {url}")
-            
+            logger.info(f"Scraping {i}/{len(urls)}: {url}")
+
             # Check if already exists (simple check - could be improved)
             parsed_url = urlparse(url)
             path_parts = [p for p in parsed_url.path.split('/') if p]
             slug = path_parts[-1] if path_parts else None
-            
-            if slug:
+
+            if slug and lastmod:
                 # Try to find existing file
-                year_month = None
-                if lastmod:
-                    try:
-                        if 'T' in lastmod:
-                            date_obj = datetime.fromisoformat(lastmod.replace('Z', '+00:00'))
-                        else:
-                            date_obj = datetime.strptime(lastmod[:10], '%Y-%m-%d')
-                        year_month = (date_obj.year, date_obj.month)
-                    except:
-                        pass
-                
+                year_month = get_year_month_from_date(lastmod)
+
                 if year_month:
                     existing_file = DATA_DIR / str(year_month[0]) / f"{year_month[1]:02d}" / f"{slug}.json"
                     if existing_file.exists():
-                        print(f"  -> Skipping (already exists)")
+                        logger.info(f"  -> Skipping (already exists)")
                         skipped += 1
                         continue
-            
+
             article = self.scrape_article(url, lastmod)
-            
+
             if article:
                 self.save_article(article)
                 scraped += 1
-                print(f"  -> Saved successfully")
+                logger.info(f"  -> Saved successfully")
             else:
                 failed += 1
-                print(f"  -> Failed to scrape")
+                logger.warning(f"  -> Failed to scrape")
         
         return {
             'total': len(urls),
