@@ -32,14 +32,21 @@ function App() {
   const [selectedArticle, setSelectedArticle] = useState(null)
   const [backlinkLoading, setBacklinkLoading] = useState({}) // Track which articles are loading
   const [backlinksGenerated, setBacklinksGenerated] = useState(false) // Track if backlinks were just generated
+  const [currentPage, setCurrentPage] = useState(1) // Track current page for pagination
+  const ARTICLES_PER_PAGE = 12 // Show 12 articles per page
 
   useEffect(() => {
     fetchStats()
-    fetchNews()
   }, [])
 
   useEffect(() => {
-    fetchNews()
+    // Reset to page 1 when month changes
+    setCurrentPage(1)
+    if (selectedYear && selectedMonth) {
+      fetchNews()
+    } else {
+      setArticles([])
+    }
   }, [selectedYear, selectedMonth])
 
   const fetchStats = async () => {
@@ -303,18 +310,19 @@ function App() {
 
           {selectedYear && (
             <div className="filter-section">
-              <label>Måned:</label>
+              <label>Måned: <span style={{color: '#e74c3c', fontWeight: 'bold'}}>*</span></label>
               <select 
                 value={selectedMonth || ''} 
                 onChange={(e) => setSelectedMonth(e.target.value || null)}
               >
-                <option value="">Alle måneder</option>
+                <option value="">-- Vælg måned --</option>
                 {getAvailableMonths(selectedYear).map(month => (
                   <option key={month} value={month}>
                     {monthNames[month] || month}
                   </option>
                 ))}
               </select>
+              <small style={{color: '#888', marginTop: '0.5rem', display: 'block'}}>Du skal vælge en måned for at se artikler</small>
             </div>
           )}
 
@@ -329,65 +337,120 @@ function App() {
         <main className="main-content">
           {loading ? (
             <div className="loading">Indlæser...</div>
+          ) : !selectedYear || !selectedMonth ? (
+            <div className="empty-state">
+              <p>Vælg både år og måned i filteret for at se artikler.</p>
+            </div>
           ) : articles.length === 0 ? (
             <div className="empty-state">
-              <p>Ingen nyheder fundet. Klik på "Start Scraping" for at begynde.</p>
+              <p>Ingen nyheder fundet for den valgte måned.</p>
             </div>
           ) : (
-            <div className="articles-list">
-              {articles.map((article, index) => (
-                <article 
-                  key={index} 
-                  className="article-card"
-                  onClick={() => setSelectedArticle(article)}
-                >
-                  <h3>{decodeHtmlEntities(article.title)}</h3>
-                  {article.teaser && (
-                    <p className="teaser">{decodeHtmlEntities(article.teaser)}</p>
-                  )}
-                  <div className="article-meta">
-                    <span>Publiceret: {formatDate(article.publication_date)}</span>
-                    {article.last_modified && (
-                      <span>Opdateret: {formatDate(article.last_modified)}</span>
-                    )}
-                    <span>Scrapet: {formatDate(article.scraped_at)}</span>
-                  </div>
-                  <div className="article-card-actions">
-                    {article.backlinks && article.backlinks.length > 0 ? (
-                      <button
-                        className="backlink-button backlink-button-has-backlinks"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setSelectedArticle(article)
-                        }}
-                        disabled={isLoading(getArticleId(article))}
-                        title="Klik for at se backlinks"
-                      >
-                        {`Vis ${article.backlinks.length} backlink${article.backlinks.length !== 1 ? 's' : ''}`}
-                      </button>
-                    ) : null}
-                    <div className="provider-buttons">
-                      <button
-                        className={`provider-button provider-gemini ${isLoading(getArticleId(article)) ? 'loading' : ''}`}
-                        onClick={(e) => generateBacklinks(article, e)}
-                        disabled={isLoading(getArticleId(article))}
-                        title="Generer backlinks med Google Gemini 3 Pro (med Google Search)"
-                      >
-                        {isLoading(getArticleId(article)) ? '⏳' : '✨'} Gemini
-                      </button>
+            <>
+              {/* Calculate paginated articles */}
+              {(() => {
+                const startIdx = (currentPage - 1) * ARTICLES_PER_PAGE
+                const endIdx = startIdx + ARTICLES_PER_PAGE
+                const paginatedArticles = articles.slice(startIdx, endIdx)
+                const totalPages = Math.ceil(articles.length / ARTICLES_PER_PAGE)
+                
+                return (
+                  <>
+                    <div className="articles-list">
+                      {paginatedArticles.map((article, index) => (
+                        <article 
+                          key={index} 
+                          className="article-card"
+                          onClick={() => setSelectedArticle(article)}
+                        >
+                          <h3>{decodeHtmlEntities(article.title)}</h3>
+                          {article.teaser && (
+                            <p className="teaser">{decodeHtmlEntities(article.teaser)}</p>
+                          )}
+                          <div className="article-meta">
+                            <span>Publiceret: {formatDate(article.publication_date)}</span>
+                            {article.last_modified && (
+                              <span>Opdateret: {formatDate(article.last_modified)}</span>
+                            )}
+                            <span>Scrapet: {formatDate(article.scraped_at)}</span>
+                          </div>
+                          <div className="article-card-actions">
+                            {article.backlinks && article.backlinks.length > 0 ? (
+                              <button
+                                className="backlink-button backlink-button-has-backlinks"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setSelectedArticle(article)
+                                }}
+                                disabled={isLoading(getArticleId(article))}
+                                title="Klik for at se backlinks"
+                              >
+                                {`Vis ${article.backlinks.length} backlink${article.backlinks.length !== 1 ? 's' : ''}`}
+                              </button>
+                            ) : null}
+                            <div className="provider-buttons">
+                              <button
+                                className={`provider-button provider-gemini ${isLoading(getArticleId(article)) ? 'loading' : ''}`}
+                                onClick={(e) => generateBacklinks(article, e)}
+                                disabled={isLoading(getArticleId(article))}
+                                title="Generer backlinks med Google Gemini 3 Pro (med Google Search)"
+                              >
+                                {isLoading(getArticleId(article)) ? '⏳' : '✨'} Gemini
+                              </button>
+                            </div>
+                            <a 
+                              href={article.url} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              Læs mere →
+                            </a>
+                          </div>
+                        </article>
+                      ))}
                     </div>
-                    <a 
-                      href={article.url} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      Læs mere →
-                    </a>
-                  </div>
-                </article>
-              ))}
-            </div>
+                    
+                    {/* Pagination controls */}
+                    {totalPages > 1 && (
+                      <div className="pagination">
+                        <button 
+                          onClick={() => setCurrentPage(1)} 
+                          disabled={currentPage === 1}
+                          className="pagination-button"
+                        >
+                          « Første
+                        </button>
+                        <button 
+                          onClick={() => setCurrentPage(currentPage - 1)} 
+                          disabled={currentPage === 1}
+                          className="pagination-button"
+                        >
+                          ‹ Forrige
+                        </button>
+                        <span className="pagination-info">
+                          Side {currentPage} af {totalPages}
+                        </span>
+                        <button 
+                          onClick={() => setCurrentPage(currentPage + 1)} 
+                          disabled={currentPage === totalPages}
+                          className="pagination-button"
+                        >
+                          Næste ›
+                        </button>
+                        <button 
+                          onClick={() => setCurrentPage(totalPages)} 
+                          disabled={currentPage === totalPages}
+                          className="pagination-button"
+                        >
+                          Sidste »
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )
+              })()}
+            </>
           )}
         </main>
       </div>
