@@ -182,15 +182,9 @@ function App() {
     return `${article.year}/${monthFormatted}/${filename}`
   }
 
-  // Check if a specific provider is loading for an article
-  const isProviderLoading = (articleId, provider) => {
-    return backlinkLoading[articleId]?.includes(provider) || false
-  }
-
-  // Check if any provider is loading for an article
-  const isAnyLoading = (articleId) => {
-    const loading = backlinkLoading[articleId]
-    return loading && loading.length > 0
+  // Check if article is loading
+  const isLoading = (articleId) => {
+    return backlinkLoading[articleId] || false
   }
 
   const generateBacklinks = async (article, e) => {
@@ -374,20 +368,12 @@ function App() {
                     ) : null}
                     <div className="provider-buttons">
                       <button
-                        className={`provider-button provider-openai ${isProviderLoading(getArticleId(article), 'openai') ? 'loading' : ''}`}
-                        onClick={(e) => generateBacklinks(article, e, 'openai')}
-                        disabled={isProviderLoading(getArticleId(article), 'openai')}
-                        title="Generer backlinks med OpenAI GPT-5.1"
-                      >
-                        {isProviderLoading(getArticleId(article), 'openai') ? '⏳' : '🤖'} OpenAI
-                      </button>
-                      <button
-                        className={`provider-button provider-gemini ${isProviderLoading(getArticleId(article), 'gemini') ? 'loading' : ''}`}
-                        onClick={(e) => generateBacklinks(article, e, 'gemini')}
-                        disabled={isProviderLoading(getArticleId(article), 'gemini')}
+                        className={`provider-button provider-gemini ${isLoading(getArticleId(article)) ? 'loading' : ''}`}
+                        onClick={(e) => generateBacklinks(article, e)}
+                        disabled={isLoading(getArticleId(article))}
                         title="Generer backlinks med Google Gemini 3 Pro (med Google Search)"
                       >
-                        {isProviderLoading(getArticleId(article), 'gemini') ? '⏳' : '✨'} Gemini
+                        {isLoading(getArticleId(article)) ? '⏳' : '✨'} Gemini
                       </button>
                     </div>
                     <a 
@@ -445,114 +431,19 @@ function App() {
               {/* Generate buttons in modal */}
               <div className="modal-provider-buttons">
                 <button
-                  className={`provider-button provider-openai ${isProviderLoading(getArticleId(selectedArticle), 'openai') ? 'loading' : ''}`}
-                  onClick={(e) => generateBacklinks(selectedArticle, e, 'openai')}
-                  disabled={isProviderLoading(getArticleId(selectedArticle), 'openai')}
+                  className={`provider-button provider-gemini ${isLoading(getArticleId(selectedArticle)) ? 'loading' : ''}`}
+                  onClick={(e) => generateBacklinks(selectedArticle, e)}
+                  disabled={isLoading(getArticleId(selectedArticle))}
                 >
-                  {isProviderLoading(getArticleId(selectedArticle), 'openai') ? '⏳ Genererer...' : '🤖 Generer med OpenAI'}
-                </button>
-                <button
-                  className={`provider-button provider-gemini ${isProviderLoading(getArticleId(selectedArticle), 'gemini') ? 'loading' : ''}`}
-                  onClick={(e) => generateBacklinks(selectedArticle, e, 'gemini')}
-                  disabled={isProviderLoading(getArticleId(selectedArticle), 'gemini')}
-                >
-                  {isProviderLoading(getArticleId(selectedArticle), 'gemini') ? '⏳ Genererer...' : '✨ Generer med Gemini'}
-                </button>
-                <button
-                  className="provider-button provider-both"
-                  onClick={(e) => generateBothBacklinks(selectedArticle, e)}
-                  disabled={isAnyLoading(getArticleId(selectedArticle))}
-                >
-                  🔄 Sammenlign begge
+                  {isLoading(getArticleId(selectedArticle)) ? '⏳ Genererer...' : '✨ Generer med Gemini'}
                 </button>
               </div>
 
-              {/* Comparison view */}
+              {/* Backlinks display */}
               {(() => {
-                const articleId = getArticleId(selectedArticle)
-                const comparison = comparisonResults[articleId]
-                const hasOpenAI = comparison?.openai?.backlinks?.length > 0
-                const hasGemini = comparison?.gemini?.backlinks?.length > 0
                 const hasSavedBacklinks = selectedArticle.backlinks?.length > 0
                 
-                // Show comparison if we have results from either provider
-                if (hasOpenAI || hasGemini) {
-                  return (
-                    <div className="backlinks-comparison">
-                      {/* OpenAI Column */}
-                      <div className={`comparison-column comparison-openai ${hasOpenAI ? 'has-results' : 'no-results'}`}>
-                        <h4>🤖 OpenAI</h4>
-                        {hasOpenAI ? (
-                          <>
-                            <p className="comparison-meta">{comparison.openai.backlinks.length} backlinks</p>
-                            <ul className="backlinks-list">
-                              {comparison.openai.backlinks.map((backlink, index) => (
-                                <li key={index} className="backlink-item">
-                                  {backlink.description && (
-                                    <p className="backlink-description">{backlink.description}</p>
-                                  )}
-                                  <a 
-                                    href={backlink.url} 
-                                    target="_blank" 
-                                    rel="noopener noreferrer"
-                                    className="backlink-anchor-text"
-                                  >
-                                    {backlink.anchor_text}
-                                    <svg className="backlink-external-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                                      <polyline points="15 3 21 3 21 9"></polyline>
-                                      <line x1="10" y1="14" x2="21" y2="3"></line>
-                                    </svg>
-                                  </a>
-                                  <span className="backlink-url-small">{backlink.url}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </>
-                        ) : (
-                          <p className="no-results-text">Klik på knappen ovenfor for at generere</p>
-                        )}
-                      </div>
-
-                      {/* Gemini Column */}
-                      <div className={`comparison-column comparison-gemini ${hasGemini ? 'has-results' : 'no-results'}`}>
-                        <h4>✨ Gemini 3 Pro</h4>
-                        {hasGemini ? (
-                          <>
-                            <p className="comparison-meta">{comparison.gemini.backlinks.length} backlinks</p>
-                            <ul className="backlinks-list">
-                              {comparison.gemini.backlinks.map((backlink, index) => (
-                                <li key={index} className="backlink-item">
-                                  {backlink.description && (
-                                    <p className="backlink-description">{backlink.description}</p>
-                                  )}
-                                  <a 
-                                    href={backlink.url} 
-                                    target="_blank" 
-                                    rel="noopener noreferrer"
-                                    className="backlink-anchor-text"
-                                  >
-                                    {backlink.anchor_text}
-                                    <svg className="backlink-external-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                                      <polyline points="15 3 21 3 21 9"></polyline>
-                                      <line x1="10" y1="14" x2="21" y2="3"></line>
-                                    </svg>
-                                  </a>
-                                  <span className="backlink-url-small">{backlink.url}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </>
-                        ) : (
-                          <p className="no-results-text">Klik på knappen ovenfor for at generere</p>
-                        )}
-                      </div>
-                    </div>
-                  )
-                }
-                
-                // Show saved backlinks if no comparison results yet
+                // Show saved backlinks if we have them
                 if (hasSavedBacklinks) {
                   return (
                     <>
@@ -600,7 +491,7 @@ function App() {
                 
                 // No results yet
                 return (
-                  <p className="no-backlinks-text">Ingen backlinks endnu. Brug knapperne ovenfor for at generere.</p>
+                  <p className="no-backlinks-text">Ingen backlinks endnu. Brug knappen ovenfor for at generere.</p>
                 )
               })()}
             </div>
