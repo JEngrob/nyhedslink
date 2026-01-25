@@ -28,7 +28,7 @@ async def add_charset_header(request, call_next):
 # Enable CORS for React frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],  # React default ports
+    allow_origins=["http://localhost:3000", "http://localhost:5173", "http://localhost:5174"],  # React default ports
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -112,16 +112,11 @@ Returner altid JSON i det specifikerede format med faktiske URLs du har fundet v
         
         try:
             # Configure the request with Google Search tool
-            # Note: thinking_config is only supported by Gemini 3 Pro
             config_params = {
                 "system_instruction": system_instruction,
                 "tools": [types.Tool(google_search=types.GoogleSearch())],
                 "temperature": 0.7
             }
-            
-            # Add thinking_config only for Gemini 3 Pro models
-            if "gemini-3" in self.model.lower():
-                config_params["thinking_config"] = types.ThinkingConfig(thinking_level="LOW")
             
             response = self.client.models.generate_content(
                 model=self.model,

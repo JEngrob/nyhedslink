@@ -360,8 +360,8 @@ function App() {
                           e.stopPropagation()
                           setSelectedArticle(article)
                         }}
-                        disabled={isAnyLoading(getArticleId(article))}
-                        title="Klik for at se backlinks og sammenligne"
+                        disabled={isLoading(getArticleId(article))}
+                        title="Klik for at se backlinks"
                       >
                         {`Vis ${article.backlinks.length} backlink${article.backlinks.length !== 1 ? 's' : ''}`}
                       </button>
