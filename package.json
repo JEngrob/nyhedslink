@@ -1,0 +1,28 @@
+{
+  "name": "randers-news-scraper",
+  "version": "1.0.0",
+  "description": "Webapplikation til at scrape og gemme nyheder fra Randers kommunes hjemmeside",
+  "main": "backend/main.py",
+  "scripts": {
+    "setup": "npm install && npm run install-python",
+    "install-python": "node setup-python.js",
+    "dev": "node start-dev.js",
+    "install-all": "npm install && npm run install-python",
+    "build": "npm run build --prefix frontend",
+    "start": "node start-prod.js",
+    "preview": "npm run preview --prefix frontend",
+    "lint": "npm run lint --prefix frontend"
+  },
+  "keywords": [
+    "randers",
+    "news",
+    "scraper",
+    "fastapi",
+    "react"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "baseline-browser-mapping": "^2.9.17"
+  }
+}

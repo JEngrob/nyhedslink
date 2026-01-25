@@ -18,9 +18,9 @@ SITEMAP_URL = "https://www.randers.dk/sitemap.xml"
 # Base URL for Randers website
 BASE_URL = "https://www.randers.dk"
 
-# OpenAI configuration
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")  # Default to gpt-4o, try gpt-5.0 if available
+# Gemini configuration (only provider)
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3-pro-preview")  # Gemini 3 Pro with thinking and Google Search
 
 # Prompt template directory
 PROMPTS_DIR = BASE_DIR / "backend" / "prompts"

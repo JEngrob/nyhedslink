@@ -11,7 +11,9 @@ from urllib.parse import unquote
 from backend.scraper import NewsScraper
 from backend.config import DATA_DIR
 from backend.models import NewsArticle
-from backend.openai_service import OpenAIBacklinkService
+from backend.gemini_service import GeminiBacklinkService
+from backend.page_scraper import PageScraper
+from backend.sitemap_scraper import SitemapPageScraper
 
 app = FastAPI(title="Randers News Scraper API")
 
@@ -33,23 +35,78 @@ app.add_middleware(
 )
 
 
-@app.get("/")
+@app.post("/api/scrape-pages")
+def scrape_all_pages(max_pages: int = 1000):
+    """
+    Start scraping all Randers.dk pages (not news articles).
+    These pages are stored for later search/indexing.
+    Pages are saved to data/pages/ directory.
+    
+    Args:
+        max_pages: Maximum number of pages to crawl (default: 1000)
+    
+    Returns:
+        Status message (crawling happens in background)
+    """
+    try:
+        import threading
+        
+        def run_scraper():
+            try:
+                scraper = PageScraper()
+                results = scraper.crawl_site(max_pages=max_pages)
+                print(f"\nPage scraping complete: {results}")
+            except Exception as e:
+                print(f"\nPage scraping failed: {str(e)}")
+                import traceback
+                traceback.print_exc()
+        
+        # Run in background thread so it doesn't block the API
+        thread = threading.Thread(target=run_scraper, daemon=True)
+        thread.start()
+        
+        return {
+            "status": "started",
+            "message": f"Page crawling started in background (max {max_pages} pages). Check logs for progress.",
+            "save_location": "data/pages/"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to start page scraping: {str(e)}")
+
+
+
 def read_root():
     """Root endpoint."""
     return {"message": "Randers News Scraper API"}
 
 
 @app.post("/api/scrape")
-def start_scraping():
-    """Start scraping news articles from sitemap."""
+def start_scraping(years: str = "2025"):
+    """
+    Start scraping news articles from sitemap.
+    
+    Args:
+        years: Comma-separated list of years to scrape (e.g., "2024,2025,2026").
+               Default is "2025".
+    
+    Returns:
+        Scraping results
+    """
     try:
+        # Parse years parameter
+        year_list = [int(y.strip()) for y in years.split(',') if y.strip()]
+        if not year_list:
+            year_list = [2025]
+        
         scraper = NewsScraper()
-        results = scraper.scrape_all()
+        results = scraper.scrape_all(years=year_list)
         return {
             "status": "success",
-            "message": "Scraping completed",
+            "message": f"Scraping completed for years: {', '.join(map(str, year_list))}",
             "results": results
         }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid years parameter: {str(e)}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Scraping failed: {str(e)}")
 
@@ -177,7 +234,14 @@ def get_article(year: int, month: int, filename: str):
 
 @app.post("/api/news/{year}/{month}/{filename:path}/backlinks")
 def generate_backlinks(year: int, month: int, filename: str):
-    """Generate backlinks for a specific news article."""
+    """
+    Generate backlinks for a specific news article using Gemini.
+    
+    Args:
+        year: Article year
+        month: Article month
+        filename: Article filename
+    """
     # URL decode filename in case it's encoded
     filename = unquote(filename)
     filepath = DATA_DIR / str(year) / f"{month:02d}" / filename
@@ -198,8 +262,9 @@ def generate_backlinks(year: int, month: int, filename: str):
         if not article_title or not article_content:
             raise HTTPException(status_code=400, detail="Article missing required fields")
         
-        # Generate backlinks
-        service = OpenAIBacklinkService()
+        # Generate backlinks using Gemini
+        service = GeminiBacklinkService()
+        
         backlinks = service.generate_backlinks(
             article_title=article_title,
             article_teaser=article_teaser,
@@ -212,7 +277,8 @@ def generate_backlinks(year: int, month: int, filename: str):
         # Return backlinks
         return {
             "status": "success",
-            "message": f"Generated {len(backlinks)} backlinks",
+            "provider": "gemini",
+            "message": f"Generated {len(backlinks)} backlinks using Gemini",
             "backlinks": [bl.dict() for bl in backlinks]
         }
         
@@ -223,3 +289,41 @@ def generate_backlinks(year: int, month: int, filename: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error generating backlinks: {str(e)}")
 
+
+@app.post("/api/scrape-sitemap-pages")
+def scrape_sitemap_pages(max_pages: int = 8000):
+    """
+    Start scraping all pages from sitemap.xml (more complete than link-crawling).
+    These pages are stored for later search/indexing.
+    Pages are saved to data/pages/ directory.
+    
+    Args:
+        max_pages: Maximum number of pages to scrape from sitemap (default: 8000)
+    
+    Returns:
+        Status message (scraping happens in background)
+    """
+    try:
+        import threading
+        
+        def run_scraper():
+            try:
+                scraper = SitemapPageScraper()
+                results = scraper.scrape_all_from_sitemap(max_pages=max_pages, skip_news=True)
+                print(f"\nSitemap page scraping complete: {results}")
+            except Exception as e:
+                print(f"\nSitemap page scraping failed: {str(e)}")
+                import traceback
+                traceback.print_exc()
+        
+        # Run in background thread so it doesn't block the API
+        thread = threading.Thread(target=run_scraper, daemon=True)
+        thread.start()
+        
+        return {
+            "status": "started",
+            "message": f"Sitemap page scraping started in background (max {max_pages} pages). Check logs for progress.",
+            "save_location": "data/pages/"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Sitemap page scraping failed to start: {str(e)}")

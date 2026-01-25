@@ -476,3 +476,193 @@ body {
   margin-bottom: 0;
   line-height: 1.5;
 }
+
+/* Provider Buttons */
+.provider-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.provider-button {
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.provider-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.provider-button.loading {
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.provider-openai {
+  background: linear-gradient(135deg, #10a37f 0%, #0d8a6a 100%);
+  color: white;
+}
+
+.provider-openai:hover:not(:disabled) {
+  background: linear-gradient(135deg, #0d8a6a 0%, #0a7358 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(16, 163, 127, 0.3);
+}
+
+.provider-gemini {
+  background: linear-gradient(135deg, #4285f4 0%, #8e44ad 100%);
+  color: white;
+}
+
+.provider-gemini:hover:not(:disabled) {
+  background: linear-gradient(135deg, #3574e3 0%, #7d3c9b 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(66, 133, 244, 0.3);
+}
+
+.provider-both {
+  background: linear-gradient(135deg, #f39c12 0%, #e74c3c 100%);
+  color: white;
+}
+
+.provider-both:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e08e0b 0%, #d44333 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(243, 156, 18, 0.3);
+}
+
+/* Modal Provider Buttons */
+.modal-provider-buttons {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.modal-provider-buttons .provider-button {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.95rem;
+}
+
+/* Comparison View */
+.backlinks-comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.comparison-column {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 1.25rem;
+  border: 2px solid transparent;
+}
+
+.comparison-column h4 {
+  font-size: 1.1rem;
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.comparison-openai {
+  border-color: #10a37f;
+}
+
+.comparison-openai h4 {
+  color: #10a37f;
+}
+
+.comparison-gemini {
+  border-color: #4285f4;
+}
+
+.comparison-gemini h4 {
+  color: #4285f4;
+}
+
+.comparison-column.no-results {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.comparison-meta {
+  color: #666;
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.no-results-text {
+  color: #888;
+  font-style: italic;
+  text-align: center;
+  padding: 2rem 1rem;
+}
+
+.no-backlinks-text {
+  color: #888;
+  font-style: italic;
+  text-align: center;
+  padding: 2rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+}
+
+/* Smaller backlink items in comparison view */
+.comparison-column .backlinks-list {
+  margin: 0;
+}
+
+.comparison-column .backlink-item {
+  padding: 1rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.comparison-column .backlink-description {
+  font-size: 0.85rem;
+  margin-bottom: 0.5rem;
+}
+
+.comparison-column .backlink-anchor-text {
+  font-size: 0.95rem;
+  margin-bottom: 0.5rem;
+}
+
+.backlink-url-small {
+  display: block;
+  color: #888;
+  font-size: 0.75rem;
+  font-family: monospace;
+  word-break: break-all;
+  margin-top: 0.35rem;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .backlinks-comparison {
+    grid-template-columns: 1fr;
+  }
+  
+  .modal-provider-buttons {
+    flex-direction: column;
+  }
+  
+  .provider-buttons {
+    flex-direction: column;
+  }
+}

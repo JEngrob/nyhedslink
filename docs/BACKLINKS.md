@@ -6,8 +6,8 @@ Denne dokumentation forklarer hvordan backlink-generation fungerer i Randers New
 
 Backlink-generation er en AI-drevet feature der automatisk finder relevante interne links (backlinks) til artikler på randers.dk-domænet. Systemet understøtter **to AI-providers** som kan sammenlignes:
 
-1. **OpenAI (GPT-5.1)** - Hurtigt, baseret på træningsdata
-2. **Google Gemini 3 Pro** - Langsomt, men bruger live Google Search til at finde faktiske sider
+1. **OpenAI (Responses API med web_search)** - Bruger Responses API med web search tool til at finde faktiske eksisterende sider
+2. **Google Gemini 3 Pro** - Bruger live Google Search til at finde faktiske sider
 
 ## Arkitektur
 
@@ -42,10 +42,12 @@ Frontend viser backlinks i modal
 **Process:**
 1. Indlæser prompt template fra `backend/prompts/backlink_generation.md`
 2. Formatter prompt med artikel-data (title, teaser, content)
-3. Kalder OpenAI API med GPT-5.1 model
-4. Parser JSON response
-5. Validerer at alle URLs er på randers.dk domænet
-6. Gemmer backlinks til artikel-fil
+3. Tilføjer web search instruktioner til prompt
+4. Kalder OpenAI Responses API med web_search tool
+5. Responses API bruger automatisk web search til at finde faktiske sider
+6. Parser JSON response fra Responses API
+7. Validerer at alle URLs er på randers.dk domænet
+8. Gemmer backlinks til artikel-fil
 
 **Key Methods:**
 ```python
@@ -59,14 +61,28 @@ validate_randers_domain(url) → bool
   → Accepterer: randers.dk, www.randers.dk, *.randers.dk
 ```
 
+**API Implementation:**
+```python
+response = self.client.responses.create(
+    model=self.model,  # gpt-4o, gpt-4o-mini, etc.
+    input=full_prompt,
+    tools=["web_search"],  # Enable web search tool
+    temperature=0.7
+)
+content = response.output[0].content[0].text
+```
+
 **Fordele:**
-- ✅ Hurtig generation
-- ✅ Baseret på bred viden om Randers
-- ✅ Konsistent output format
+- ✅ Bruger live web search (ligesom Gemini)
+- ✅ Finder kun faktiske eksisterende sider
+- ✅ Responses API er OpenAI's nye, anbefalede API
+- ✅ Automatisk tool invocation (ingen manual function calling)
+- ✅ Bedre performance og token efficiency
+- ✅ Stateful conversations (hvis nødvendigt senere)
 
 **Ulemper:**
-- ❌ Kan foreslå sider der ikke længere eksisterer
-- ❌ Knowledge cutoff (ikke real-time)
+- ⚠️ Kan være langsommere end træningsdata (trade-off for accuracy)
+- ⚠️ Kræver internet forbindelse
 
 ---
 
@@ -283,9 +299,9 @@ Frontend giver mulighed for at **sammenligne backlinks** fra begge providers sid
 ### Environment Variables
 
 ```env
-# OpenAI
+# OpenAI (Responses API)
 OPENAI_API_KEY=sk-proj-...
-OPENAI_MODEL=gpt-5.1
+OPENAI_MODEL=gpt-4o  # eller gpt-4o-mini (Responses API compatible)
 
 # Google Gemini
 GEMINI_API_KEY=AIzaSy...
@@ -368,23 +384,25 @@ python-dotenv>=1.0.0   # Environment variables
 2. Tilføj `GEMINI_API_KEY=AIzaSy...`
 3. Restart backend med `npm run dev`
 
-### Problem: Gemini er meget langsom
+### Problem: OpenAI eller Gemini er langsom
 
-**Årsag:** Google Search API calls tager tid
+**Årsag:** Web search API calls tager tid
 
 **Løsning:**
-- Det er normalt - Gemini skal søge live på internet
-- Gemini kan være 2-5x langsommere end OpenAI
+- Det er normalt - begge providers skal søge live på internet
+- Web search kan være 2-5x langsommere end træningsdata
 - Det er trade-off for aktuelle og faktiske resultater
+- Både OpenAI og Gemini bruger nu web search, så begge vil være langsommere men mere præcise
 
 ### Problem: Backlinks som ikke eksisterer
 
-**Årsag:** OpenAI hallucineringer baseret på træningsdata
+**Årsag:** Selv med web search kan der være edge cases
 
 **Løsning:**
-1. Brug Gemini i stedet (verifyrer via Google Search)
+1. Både OpenAI og Gemini bruger nu web search, så dette bør være sjældent
 2. Manuelt verificer alle links inden brug
 3. Rediger artikel JSON hvis nogle links er forkerte
+4. Hvis problemet fortsætter, check at web search tool er aktiveret korrekt
 
 ### Problem: URL validering fejler
 
@@ -415,14 +433,16 @@ Content: [Lang artikel om nominerede atleter og klubber]
 - Indlæs artikel JSON
 - Indlæs prompt template
 - Format prompt med titel + manchet + indhold
-- Send til OpenAI GPT-5.1
+- Tilføj web search instruktioner
+- Send til OpenAI Responses API med web_search tool
+- Responses API bruger automatisk web search til at finde faktiske sider
 - Parse response
 - Valider URLs
 - Gem til artikel fil
 - Return 3 backlinks
 ```
 
-**4. OpenAI kunne foreslå:**
+**4. OpenAI (med web search) kunne foreslå:**
 ```
 1. https://randers.dk/borger/fritid/idraet/
    "Randers Kommunes idrætssider med info om alle lokale foreninger"
@@ -463,7 +483,8 @@ Content: [Lang artikel om nominerede atleter og klubber]
 3. **Brug sammenligning**
    - Kør både OpenAI og Gemini
    - Se hvilken der matcher dine behov bedre
-   - OpenAI for speed, Gemini for accuracy
+   - Begge bruger nu web search, så begge finder faktiske sider
+   - Sammenlign resultaterne for at finde bedste forslag
 
 ### For Developers
 

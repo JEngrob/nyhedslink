@@ -18,7 +18,9 @@ Backend services håndterer:
 
 **Fil:** `backend/openai_service.py`
 
-**Formål:** Generer backlinks ved hjælp af OpenAI GPT-5.1
+**Formål:** Generer backlinks ved hjælp af OpenAI Responses API med web_search tool
+
+**API:** Uses Responses API (OpenAI's newest, recommended API) with built-in web_search tool for real-time data access, similar to Gemini's Google Search integration.
 
 #### Initialization
 
@@ -28,13 +30,13 @@ class OpenAIBacklinkService:
         if not OPENAI_API_KEY:
             raise ValueError("OPENAI_API_KEY not found in environment variables")
         self.client = OpenAI(api_key=OPENAI_API_KEY)
-        self.model = OPENAI_MODEL  # "gpt-5.1"
+        self.model = OPENAI_MODEL  # "gpt-4o" or "gpt-4o-mini" (Responses API compatible)
 ```
 
 **Validering:**
 - Tjekker `OPENAI_API_KEY` eksisterer
 - Rejekter hvis ikke konfigureret
-- Sætter model fra config
+- Sætter model fra config (must be Responses API compatible: gpt-4o, gpt-4o-mini, gpt-4-turbo, o1, o3, o4-mini)
 
 #### Methods
 
@@ -114,38 +116,53 @@ def extract_json_from_response(self, text: str) -> Optional[dict]:
 ```python
 def generate_backlinks(self, article_title: str, article_teaser: str, 
                       article_content: str) -> List[BacklinkSuggestion]:
-    """Generate backlinks for an article using OpenAI."""
+    """Generate backlinks using OpenAI Responses API with web search."""
     
     # 1. Load and format prompt
     template = self.load_prompt_template()
     prompt = self.format_prompt(template, article_title, article_teaser or "", 
                                article_content)
     
-    # 2. Determine if we can use JSON mode
-    use_json_mode = ("gpt-4" in self.model.lower() or 
-                     "gpt-4o" in self.model.lower() or 
-                     "gpt-5" in self.model.lower() or 
-                     "o1" in self.model.lower())
+    # 2. Add web search instruction (similar to Gemini)
+    search_instruction = """
+VIGTIG INSTRUKTION:
+Brug web search til at finde FAKTISKE eksisterende sider på randers.dk domænet.
+Søg med "site:randers.dk" eller "site:*.randers.dk" for at finde relevante sider.
+Verificér at URL'erne du foreslår faktisk eksisterer ved at søge efter dem.
+"""
     
-    # 3. Call OpenAI API
-    response = self.client.chat.completions.create(
+    full_prompt = search_instruction + "\n\n" + prompt
+    
+    # 3. System instruction for Responses API
+    system_instruction = """Du er en SEO-ekspert der hjælper med at finde relevante interne backlinks til randers.dk-domænet og ALLE dets subsites.
+
+VIGTIGT: Brug web search til at finde FAKTISKE eksisterende sider på randers.dk. Søg med "site:randers.dk" efterfulgt af relevante søgeord for at finde sider der matcher artikelens emne.
+
+Returner altid JSON i det specifikerede format med faktiske URLs du har fundet via søgning."""
+    
+    # 4. Call OpenAI Responses API with web_search tool
+    response = self.client.responses.create(
         model=self.model,
-        messages=[
-            {
-                "role": "system",
-                "content": "Du er en SEO-ekspert der hjælper med at finde..."
-            },
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ],
-        temperature=0.7,
-        response_format={"type": "json_object"} if use_json_mode else None
+        input=full_prompt,
+        tools=["web_search"],  # Enable web search tool
+        temperature=0.7
     )
     
-    # 4. Extract and parse response
-    content = response.choices[0].message.content
+    # 5. Check if response failed
+    if hasattr(response, 'failed') and response.failed:
+        raise ValueError(f"OpenAI Responses API failed: {response.failed}")
+    
+    # 6. Extract response content from Responses API format
+    # Responses API format: response.output[0].content[0].text
+    if not response.output or len(response.output) == 0:
+        raise ValueError("Empty response from OpenAI Responses API")
+    
+    if not response.output[0].content or len(response.output[0].content) == 0:
+        raise ValueError("Empty content in OpenAI Responses API output")
+    
+    content = response.output[0].content[0].text
+    
+    # 7. Parse JSON response
     result = self.extract_json_from_response(content)
     
     if not result or "backlinks" not in result:
@@ -192,11 +209,30 @@ def save_backlinks_to_article(self, year: int, month: int, filename: str,
     # 2. Update with backlinks
     article_data["backlinks"] = [bl.dict() for bl in backlinks]
     article_data["backlinks_generated_at"] = datetime.now().isoformat()
+    article_data["backlinks_provider"] = "openai"
     
     # 3. Write back to file
     with open(filepath, 'w', encoding='utf-8') as f:
         json.dump(article_data, f, ensure_ascii=False, indent=2)
 ```
+
+#### Key Differences: Responses API vs Chat Completions
+
+**Responses API (Current Implementation):**
+- Uses `client.responses.create()` instead of `chat.completions.create()`
+- Input is a single string (`input` parameter) instead of messages array
+- Response format: `response.output[0].content[0].text` instead of `response.choices[0].message.content`
+- Built-in tool support: `tools=["web_search"]` - automatic tool invocation
+- Stateful conversations: Automatic server-side state management
+- Better performance: Improved token efficiency and performance
+- Future-proof: OpenAI's recommended API for new projects
+
+**Chat Completions (Legacy):**
+- Uses `client.chat.completions.create()`
+- Requires messages array with system/user roles
+- Manual function calling for tools
+- Manual state management
+- Still supported but not recommended for new projects
 
 ---
 
@@ -385,6 +421,8 @@ def generate_backlinks(year: int, month: int, filename: str,
 | `Article not found` | Wrong file path | Check file exists at path |
 | `Invalid response format` | AI returned bad JSON | Retry, check API key |
 | `Article missing required fields` | Missing content | Ensure content_markdown exists |
+| `Empty response from OpenAI Responses API` | Responses API returned empty | Check model compatibility, retry |
+| `OpenAI Responses API failed` | API error | Check `response.failed` for details |
 | `Gemini timeout` | Network issue | Retry, increase timeout |
 
 ### Exception Handling
@@ -407,26 +445,28 @@ except Exception as e:
 
 ## Performance Considerations
 
-### OpenAI
+### OpenAI (Responses API with web_search)
 
-- **Speed:** ~1-3 seconds (depends on article length)
-- **Cost:** ~$0.01-0.05 per article (depends on tokens)
-- **Accuracy:** Good, but can hallucinate URLs
-- **Cache:** No built-in caching
+- **Speed:** ~3-10 seconds (includes web search, similar to Gemini)
+- **Cost:** ~$0.01-0.05 per article (depends on tokens and model)
+- **Accuracy:** Excellent (uses live web search to find actual pages)
+- **Cache:** No built-in caching (web search results may be cached by OpenAI)
+- **API:** Responses API provides better token efficiency than Chat Completions
 
 ### Gemini
 
 - **Speed:** ~3-10 seconds (includes Google Search)
 - **Cost:** ~$0.0025-0.01 per article
-- **Accuracy:** Better (uses live search)
+- **Accuracy:** Excellent (uses live Google Search)
 - **Cache:** Google Search results cached
 
 ### Optimization Tips
 
 1. **Cache results** - Don't regenerate for same article
 2. **Batch processing** - Generate for multiple articles at once
-3. **Use OpenAI first** - Then Gemini for comparison
-4. **Monitor tokens** - Track OpenAI usage
+3. **Compare both providers** - Both OpenAI and Gemini now use web search, compare results
+4. **Monitor tokens** - Track OpenAI usage (Responses API is more efficient)
+5. **Model selection** - Use `gpt-4o-mini` for lower cost, `gpt-4o` for better quality
 
 ---
 
@@ -436,8 +476,9 @@ except Exception as e:
 
 ```python
 # backend/config.py
+# Responses API supports: gpt-4o, gpt-4o-mini, gpt-4-turbo, o1, o3, o4-mini
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-5.1")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o")  # Use gpt-4o for Responses API compatibility
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3-pro-preview")
@@ -449,7 +490,7 @@ BACKLINK_PROVIDER = os.getenv("BACKLINK_PROVIDER", "openai")
 
 ```env
 OPENAI_API_KEY=sk-proj-xxxxx
-OPENAI_MODEL=gpt-5.1
+OPENAI_MODEL=gpt-4o  # or gpt-4o-mini (Responses API compatible)
 
 GEMINI_API_KEY=AIzaSyxxxx
 GEMINI_MODEL=gemini-3-pro-preview

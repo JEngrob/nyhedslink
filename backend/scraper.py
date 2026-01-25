@@ -24,17 +24,18 @@ class NewsScraper:
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         })
     
-    def get_sitemap_urls(self, limit: int = 100) -> List[Tuple[str, Optional[str]]]:
+    def get_sitemap_urls(self, year: Optional[int] = None, limit: Optional[int] = None) -> List[Tuple[str, Optional[str]]]:
         """
         Fetch and parse sitemap.xml to extract news article URLs.
-        Returns the N most recent articles sorted by lastmod date.
+        Returns articles filtered by year (if specified) or the N most recent articles sorted by lastmod date.
         
         Args:
-            limit: Maximum number of articles to return (default: 100)
+            year: Filter articles by year (e.g., 2025). If None, uses limit instead.
+            limit: Maximum number of articles to return (only used if year is None, default: 100)
         
         Returns:
             List of tuples containing (url, lastmod) for each news article,
-            sorted by lastmod date (newest first), limited to 'limit' items.
+            sorted by lastmod date (newest first).
         """
         try:
             response = self.session.get(SITEMAP_URL, timeout=30)
@@ -57,7 +58,25 @@ class NewsScraper:
                     
                     # Filter for news/article URLs from /nyheder/
                     if self._is_news_url(url):
-                        urls.append((url, lastmod))
+                        # If year filter is specified, check if article is from that year
+                        if year is not None:
+                            if lastmod:
+                                try:
+                                    if 'T' in lastmod:
+                                        date_obj = datetime.fromisoformat(lastmod.replace('Z', '+00:00'))
+                                    else:
+                                        date_obj = datetime.strptime(lastmod[:10], '%Y-%m-%d')
+                                    if date_obj.year == year:
+                                        urls.append((url, lastmod))
+                                except:
+                                    # If we can't parse date, skip it when filtering by year
+                                    pass
+                            else:
+                                # No lastmod, skip when filtering by year
+                                pass
+                        else:
+                            # No year filter, include all
+                            urls.append((url, lastmod))
             
             # Sort by lastmod date (newest first)
             # Handle None lastmod by putting them last
@@ -75,34 +94,46 @@ class NewsScraper:
             
             urls.sort(key=sort_key, reverse=True)
             
-            # Return only the N most recent
-            return urls[:limit]
+            # Apply limit if specified and no year filter
+            if year is None and limit is not None:
+                return urls[:limit]
+            
+            return urls
             
         except Exception as e:
             raise Exception(f"Error fetching sitemap: {str(e)}")
     
     def _is_news_url(self, url: str) -> bool:
         """
-        Check if URL is a news article from Randers.dk/nyheder/.
-        Only URLs starting with https://www.randers.dk/nyheder/ are considered.
-        Excludes the main news overview page (https://www.randers.dk/nyheder/).
+        Check if URL is a news article from Randers.
+        Accepts both /nyheder/ and /nyhedsarkiv/ paths.
+        Only URLs starting with https://www.randers.dk/nyheder/ or https://www.randers.dk/nyhedsarkiv/ are considered.
+        Excludes the main news overview pages.
         """
-        # Must start with the news URL prefix
-        if not url.startswith('https://www.randers.dk/nyheder/'):
+        # Must start with either nyheder or nyhedsarkiv
+        if not (url.startswith('https://www.randers.dk/nyheder/') or 
+                url.startswith('https://www.randers.dk/nyhedsarkiv/')):
             return False
         
-        # Exclude the main news overview page (exactly /nyheder/ or /nyheder)
-        if url == 'https://www.randers.dk/nyheder/' or url == 'https://www.randers.dk/nyheder':
+        # Exclude the main overview pages
+        if url in ['https://www.randers.dk/nyheder/', 
+                   'https://www.randers.dk/nyheder',
+                   'https://www.randers.dk/nyhedsarkiv/',
+                   'https://www.randers.dk/nyhedsarkiv']:
             return False
         
-        # Parse URL to check if there's content after /nyheder/
+        # Parse URL to check if there's content after /nyheder/ or /nyhedsarkiv/
         parsed = urlparse(url)
         path_parts = [p for p in parsed.path.split('/') if p]  # Filter out empty strings
         
-        # Must have at least one path segment after 'nyheder'
+        # Must have at least one path segment after 'nyheder' or 'nyhedsarkiv'
         # Valid: /nyheder/article-slug/ or /nyheder/category/article-slug/
-        # Invalid: /nyheder/ (empty after nyheder)
-        return len(path_parts) > 1 and path_parts[0] == 'nyheder'
+        # Valid: /nyhedsarkiv/article-slug/
+        # Invalid: /nyheder/ or /nyhedsarkiv/ (empty after)
+        if len(path_parts) > 1 and path_parts[0] in ['nyheder', 'nyhedsarkiv']:
+            return True
+        
+        return False
     
     def scrape_article(self, url: str, lastmod: Optional[str] = None) -> Optional[NewsArticle]:
         """
@@ -133,10 +164,10 @@ class NewsScraper:
                         'level': level
                     })
             
-            print(f"DEBUG: Found {len(all_headings)} headings (h2/h3) in original HTML")
-            for h in all_headings[:5]:
-                print(f"  - {h['text'][:60]}")
-            print(f"DEBUG: all_headings content: {all_headings}")
+            # print(f"DEBUG: Found {len(all_headings)} headings (h2/h3) in original HTML")
+            # for h in all_headings[:5]:
+            #    print(f"  - {h['text'][:60]}")
+            # print(f"DEBUG: all_headings content: {all_headings}")
             
             title = self._extract_title(soup)
             publication_date = self._extract_publication_date(soup)
@@ -153,11 +184,12 @@ class NewsScraper:
             if teaser:
                 teaser = self._fix_html_entities(teaser)
             
-            # Use lastmod from sitemap if available
+            # Use lastmod from sitemap for tracking updates, but use publication_date for folder structure
             last_modified = lastmod or publication_date
             
-            # Determine year and month from last_modified or publication_date
-            date_str = last_modified or publication_date or datetime.now().isoformat()
+            # Determine year and month from publication_date (for folder structure)
+            # This ensures articles are sorted by when they were published, not when they were last modified
+            date_str = publication_date or last_modified or datetime.now().isoformat()
             try:
                 if 'T' in date_str:
                     date_obj = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
@@ -242,15 +274,45 @@ class NewsScraper:
         return "Untitled"
     
     def _extract_publication_date(self, soup: BeautifulSoup) -> Optional[str]:
-        """Extract publication date."""
-        # Try meta tags first
+        """Extract publication date from HTML.
+        
+        Priority order:
+        1. <time> tag with specific classes from news template (text-body-sm-regular text-subtle)
+        2. First <time> tag with datetime attribute
+        3. Meta tag article:published_time
+        4. Common date selectors
+        
+        Returns the datetime string in ISO format.
+        """
+        # 1. Try specific classes from the news template as seen in the screenshot
+        # The class "text-body-sm-regular" and "text-subtle" are used for the date
+        time_elem = soup.find('time', class_='text-body-sm-regular')
+        if not time_elem:
+            time_elem = soup.find('time', class_='text-subtle')
+            
+        if time_elem:
+            datetime_attr = time_elem.get('datetime')
+            if datetime_attr:
+                return datetime_attr
+            # Fallback to text if no datetime attribute
+            text = time_elem.get_text(strip=True)
+            if text:
+                return text
+
+        # 2. Try first <time> element with datetime attribute (generic)
+        time_elem = soup.find('time', {'datetime': True})
+        if time_elem:
+            datetime_attr = time_elem.get('datetime')
+            if datetime_attr:
+                return datetime_attr
+        
+        # Try meta tags for published time
         meta_date = soup.find('meta', property='article:published_time')
         if meta_date and meta_date.get('content'):
             return meta_date['content']
         
-        # Try time element
-        time_elem = soup.find('time')
-        if time_elem:
+        # Try all time elements
+        for time_elem in soup.find_all('time'):
             datetime_attr = time_elem.get('datetime')
             if datetime_attr:
                 return datetime_attr
@@ -522,10 +584,9 @@ class NewsScraper:
                         'level': level
                     })
         
-        # Debug: print found/provided headings
-        if headings_info:
-            print(f"Processing {len(headings_info)} headings")
-            print(f"DEBUG: headings_info content: {headings_info}")
+        # if headings_info:
+        #    print(f"Processing {len(headings_info)} headings")
+        #    print(f"DEBUG: headings_info content: {headings_info}")
         
         # Convert HTML to markdown using html2text
         h = html2text.HTML2Text()
@@ -540,8 +601,6 @@ class NewsScraper:
         h.default_image_alt = ""
         
         markdown = h.handle(html_decoded)
-        print(f"DEBUG: Markdown after html2text:\n{markdown[:500]}") # Print first 500 chars of markdown
-
         # CRITICAL: Manually rebuild markdown with headings
         # The issue is that html2text might not preserve all headings properly
         # So we extract headings from the original HTML and inject them into markdown
@@ -709,17 +768,25 @@ class NewsScraper:
         
         return filepath
     
-    def scrape_all(self, clear_existing: bool = True) -> dict:
+    def scrape_all(self, clear_existing: bool = False, years: List[int] = None) -> dict:
         """
-        Scrape the 100 most recent news articles from sitemap.
+        Scrape all news articles from specified years from sitemap.
         Articles are sorted by lastmod date (newest first).
+        Only overwrites existing articles if their last_modified date has changed.
         
         Args:
             clear_existing: If True, delete all existing scraped articles before scraping new ones.
+                            Default is False to preserve existing articles.
+            years: List of years to scrape (e.g., [2024, 2025, 2026]). 
+                   Default is [2025] for backward compatibility.
         
         Returns:
             Dictionary with scraping results
         """
+        # Default to 2025 if no years specified
+        if years is None:
+            years = [2025]
+        
         # Clear existing scrapes if requested
         if clear_existing:
             print("Clearing existing scraped articles...")
@@ -732,56 +799,91 @@ class NewsScraper:
             except Exception as e:
                 print(f"Warning: Could not clear existing articles: {e}")
         
-        print("Fetching sitemap...")
-        urls = self.get_sitemap_urls(limit=100)
-        print(f"Found {len(urls)} news URLs (100 most recent from /nyheder/)")
+        all_urls = []
+        for year in years:
+            print(f"Fetching sitemap for articles from {year}...")
+            urls = self.get_sitemap_urls(year=year)
+            print(f"Found {len(urls)} news URLs from {year}")
+            all_urls.extend(urls)
+        
+        print(f"\nTotal URLs to scrape: {len(all_urls)}")
         
         scraped = 0
         failed = 0
         skipped = 0
+        updated = 0
         
-        for i, (url, lastmod) in enumerate(urls, 1):
-            print(f"Scraping {i}/{len(urls)}: {url}")
+        for i, (url, lastmod) in enumerate(all_urls, 1):
+            print(f"Scraping {i}/{len(all_urls)}: {url}")
             
-            # Check if already exists (simple check - could be improved)
+            # Scrape the article first
+            article = self.scrape_article(url, lastmod)
+            
+            if not article:
+                failed += 1
+                print(f"  -> Failed to scrape")
+                continue
+            
+            # Determine file path based on article's publication_date (now extracted from HTML)
             parsed_url = urlparse(url)
             path_parts = [p for p in parsed_url.path.split('/') if p]
             slug = path_parts[-1] if path_parts else None
             
-            if slug:
-                # Try to find existing file
-                year_month = None
-                if lastmod:
-                    try:
-                        if 'T' in lastmod:
-                            date_obj = datetime.fromisoformat(lastmod.replace('Z', '+00:00'))
-                        else:
-                            date_obj = datetime.strptime(lastmod[:10], '%Y-%m-%d')
-                        year_month = (date_obj.year, date_obj.month)
-                    except:
-                        pass
-                
-                if year_month:
-                    existing_file = DATA_DIR / str(year_month[0]) / f"{year_month[1]:02d}" / f"{slug}.json"
-                    if existing_file.exists():
-                        print(f"  -> Skipping (already exists)")
-                        skipped += 1
-                        continue
-            
-            article = self.scrape_article(url, lastmod)
-            
-            if article:
-                self.save_article(article)
-                scraped += 1
-                print(f"  -> Saved successfully")
-            else:
+            if not slug:
                 failed += 1
-                print(f"  -> Failed to scrape")
+                print(f"  -> Failed to get slug from URL")
+                continue
+            
+            year_month = (article.year, article.month)
+            existing_file = DATA_DIR / str(year_month[0]) / f"{year_month[1]:02d}" / f"{slug}.json"
+            
+            # Check if file exists and if we should skip or update
+            should_skip = False
+            if existing_file.exists() and lastmod:
+                try:
+                    with open(existing_file, 'r', encoding='utf-8') as f:
+                        existing_article = json.load(f)
+                    
+                    existing_lastmod = existing_article.get('last_modified')
+                    if existing_lastmod:
+                        try:
+                            if 'T' in existing_lastmod:
+                                existing_date = datetime.fromisoformat(existing_lastmod.replace('Z', '+00:00'))
+                            else:
+                                existing_date = datetime.strptime(existing_lastmod[:10], '%Y-%m-%d')
+                            
+                            if 'T' in lastmod:
+                                sitemap_date = datetime.fromisoformat(lastmod.replace('Z', '+00:00'))
+                            else:
+                                sitemap_date = datetime.strptime(lastmod[:10], '%Y-%m-%d')
+                            
+                            # Compare dates - only skip if dates are the same
+                            if existing_date == sitemap_date:
+                                print(f"  -> Skipping (already exists with same last_modified)")
+                                skipped += 1
+                                should_skip = True
+                            else:
+                                print(f"  -> Updating (last_modified changed: {existing_lastmod} -> {lastmod})")
+                                updated += 1
+                        except:
+                            print(f"  -> Updating (could not parse dates)")
+                            updated += 1
+                except Exception as e:
+                    print(f"  -> Warning: Could not read existing file: {e}, will overwrite")
+            
+            if should_skip:
+                continue
+            
+            # Save article
+            self.save_article(article)
+            scraped += 1
+            print(f"  -> Saved successfully")
         
         return {
-            'total': len(urls),
+            'total': len(all_urls),
             'scraped': scraped,
             'failed': failed,
-            'skipped': skipped
+            'skipped': skipped,
+            'updated': updated
         }
 
