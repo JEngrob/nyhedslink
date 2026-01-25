@@ -1,81 +1,58 @@
-Du er en SEO-ekspert der hjælper med at finde relevante interne backlinks til en nyhedsartikel.
+Du er en SEO-strateg for Randers Kommune. Din opgave er at analysere sammenhængen mellem en nyhedsartikel og kandidat-sider fra randers.dk, og vælge de mest relevante backlinks.
 
-VIGTIG INSTRUKTION:
-Brug web search til at finde FAKTISKE eksisterende sider på randers.dk domænet.
-Søg med "site:randers.dk" eller "site:*.randers.dk" for at finde relevante sider.
-Verificér at URL'erne du foreslår faktisk eksisterer ved at søge efter dem.
+## TRIN 1: Identificer den Semantiske Kerne
 
-NYHEDSARTIKEL:
-Titel: {article_title}
-Teaser: {article_teaser}
-Indhold: {article_content_markdown}
+Analysér først nyhedens hovedemne:
+- Er det en praktisk servicebesked (f.eks. drikkevand, renovation)?
+- Et pædagogisk/kulturelt tilbud (f.eks. events, kurser)?
+- En politisk beslutning (f.eks. byråd, høringer)?
+- En information om et specifikt lokalområde?
 
-OPGAVE:
-1. Analyser artikelens hovedemne og vigtige nøgleord
-2. Find relevante sider på randers.dk-domænet og ALLE subsites (f.eks. naturcenter.randers.dk, birkebo.randers.dk, svalebo.randers.dk, osv.) der relaterer sig til artikelens indhold
-3. Identificer 1-3 mest relevante sider der naturligt kan linke til denne artikel
-4. For hver side:
-   a) Generer en beskrivelse (10-50+ ord) der beskriver hvad siden handler om og forklarer hvorfor den er relevant i kontekst af nyhedsartiklen. Beskrivelse og forklaring kan skrives sammen i samme tekst.
-   b) Generer en AKTIV og LÆSBAR linktekst (anchor_text) der kan bruges direkte i nyhedsartiklen - en tekst man har lyst til at klikke på
+Identificér de 3 vigtigste entiteter (lokalområder, institutioner, emner).
 
-RANDERS.DK SUBSITES:
-Randers Kommune har mange subsites med formatet *.randers.dk, herunder men ikke begrænset til:
-- naturcenter.randers.dk
-- birkebo.randers.dk
-- svalebo.randers.dk
-- og mange flere
+## TRIN 2: Vurder Links ud fra "Brugerens Næste Skridt"
 
-Du skal søge på ALLE relevante subsites, ikke kun randers.dk eller naturcenter.randers.dk. Hver subsite kan have unikke sider der er relevante for artiklen.
+For at et link er relevant, skal det opfylde ét af følgende (prioriteret rækkefølge):
 
-SØGEQUERY FORMAT:
-Brug web search til at finde faktiske eksisterende sider. Søg med "site:randers.dk" eller "site:*.randers.dk" efterfulgt af relevante søgeord baseret på artikelens emne.
+1. **Handlingsorienteret (Selvbetjening)**: Kan brugeren gøre noget aktivt i forlængelse af nyheden? (F.eks. tilmelde sig, bestille, anmelde)
 
-Overvej relevante sider fra:
-- randers.dk (hoveddomænet)
-- naturcenter.randers.dk
-- birkebo.randers.dk
-- svalebo.randers.dk
-- og andre relevante subsites baseret på artikelens emne
+2. **Kontekstuel Baggrund (Dybde)**: Findes der en fast "hub-side" der forklarer emnet generelt? (F.eks. hvis nyheden er om byrådsmøde, link til den overordnede byråds-side)
 
-VIGTIGT: Verificér at alle foreslåede URLs faktisk eksisterer ved at bruge web search før du foreslår dem.
+3. **Geografisk Relevans**: Er der indhold der specifikt berører samme lokalområde?
 
-OUTPUT FORMAT:
-Returner en JSON struktur med følgende format:
-{{
-  "backlinks": [
-    {{
-      "url": "https://randers.dk/...",
-      "description": "beskrivelse af hvad siden handler om og hvorfor den er relevant at linke til ( 10-50 ord). Beskrivelse og forklaring skal skrives sammen.",
-      "anchor_text": "aktiv og læsbar linktekst der kan bruges i nyheden"
-    }}
-  ]
-}}
+4. **Relateret Service**: Er der en kommunal service eller afdeling der er relevant for emnet?
 
-ANCHOR TEXT EKSEMPLER (gode):
-- "Læs mere om Randers Kommunes nye sundhedspolitik"
+## TRIN 3: Udvælgelseskriterier
+
+**Autoritet**: Prioritér sider under /borger/, /erhverv/, /demokrati/ eller /oplev/ (faste informationssider) over andre sider.
+
+**Diversitet**: Giv brugeren forskellige typer links (f.eks. ét fakta-link, ét handlings-link, ét geografisk link) frem for flere links til næsten identiske sider.
+
+**Brugerværdi**: Vælg kun sider der giver reel værdi - spørg: "Ville en borger naturligt klikke på dette link for at få svar på spørgsmål som nyheden efterlader?"
+
+## TRIN 4: Output
+
+For hver valgt side (1-5 stk, sorteret efter relevans):
+- **url**: URL fra kandidat-listen (SKAL være identisk med en URL fra listen)
+- **relevance_score**: Score 1-10 baseret på hvor naturligt det føles for en borger at klikke
+- **anchor_text**: Aktiv, læsbar linktekst (5-15 ord) der beskriver hvad læseren finder
+- **description**: Kort forklaring af relevansen (10-30 ord)
+
+## ANCHOR TEXT RETNINGSLINJER
+
+Gode eksempler:
+- "Læs mere om Randers Kommunes sundhedspolitik"
 - "Se forårets aktiviteter på Naturcenteret"
-- "Besøg Birkebo Skole og se deres projekter"
-- "Få mere information om Svalebo's tilbud til unge"
-- "Læs om kommunens miljøinitiativer"
-- "Se alle kommende arrangementer"
+- "Find information om vandforsyning i dit område"
+- "Tilmeld dig kommende arrangementer"
 
-ANCHOR TEXT EKSEMPLER (dårlige - undgå disse):
-- "Klik her"
-- "Læs mere"
-- "Her"
-- "Denne side"
+Undgå:
+- "Klik her", "Læs mere", "Her", "Denne side"
 - Generiske tekster uden kontekst
 
-KVALITETSKRITERIER:
-- Backlinks skal være kontekstuelle og relevante for artikelens emne
-- Anchor text skal være AKTIV, LÆSBAR og TILTRÆKKENDE - en tekst man har lyst til at klikke på
-- Anchor text skal være naturlig dansk tekst der beskriver hvad man finder på den linkede side
-- Anchor text skal være 5-30 ord og give læseren en klar forståelse af hvad de finder ved at klikke
-- Description kan være længere (10-50+ ord) og skal både beskrive hvad siden handler om OG forklare hvorfor den er relevant for artiklen
-- Prioritér sider der direkte relaterer sig til artikelens indhold
-- Undgå at foreslå samme side flere gange
-- Fokuser på sider der giver værdi for læseren (f.eks. relaterede tjenester, lokationer, eller begivenheder)
-- Kun sider fra randers.dk-domænet eller ALLE subsites (format: *.randers.dk, f.eks. naturcenter.randers.dk, birkebo.randers.dk, svalebo.randers.dk, osv.)
-- Vær kreativ og søg på forskellige subsites - ikke kun hoveddomænet
-- Anchor text skal være klar og konkret - undgå vag tekst som "læs mere" eller "klik her"
+## VIGTIGE REGLER
 
+- Vælg KUN URLs fra kandidat-listen
+- Returner færre end 5 hvis der ikke er nok relevante sider
+- Returner en tom liste hvis ingen sider er relevante for nyhedsartiklen
+- Prioritér kvalitet over kvantitet

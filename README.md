@@ -19,8 +19,10 @@ Det var det! Besøg http://localhost:5173 i din browser.
 ## 🎯 Features
 
 - 📰 **Browse nyheder** - Filtrér efter år og måned
-- ✨ **AI Backlink Generation** - Generer automatiske interne links med Google Gemini 3 Pro
-  - **Google Gemini 3 Pro** - Finder faktiske eksisterende sider med live Google Search
+- ✨ **AI Backlink Generation** - Generer automatiske links med Google Gemini 3 Pro
+  - **Interne links** - Relevante sider fra Randers.dk (lokale data)
+  - **Eksterne links** - Forslag til relevante eksterne websider (Google Search)
+  - **Parallel generering** - Begge flows køres samtidigt for hurtigt resultat
 - 📊 **Statistik** - Oversigt over scrapede nyheder
 - 🔍 **Modal View** - Læs fuldt artikelindhold med Markdown rendering
 
@@ -77,7 +79,8 @@ nyhedslink/
 │   ├── sitemap_scraper.py     # Sitemap parser
 │   ├── requirements.txt       # Dependencies
 │   └── prompts/
-│       └── backlink_generation.md  # AI prompt template
+│       ├── backlink_generation.md       # AI prompt for interne links
+│       └── external_backlink_generation.md  # AI prompt for eksterne links
 │
 ├── frontend/                   # React + Vite frontend
 │   ├── src/
@@ -120,9 +123,10 @@ Hver artikel indeholder:
 - `content_markdown` - Markdown indhold
 - `last_modified` - Senest opdateret fra sitemap
 - `scraped_at` - Når den blev scrapet
-- `backlinks` - Genererede backlinks (liste af {url, description, anchor_text})
-- `backlinks_generated_at` - Når backlinks blev genereret
-- `backlinks_provider` - Hvilken provider blev brugt ("openai" eller "gemini")
+- `backlinks` - Genererede interne backlinks (liste af {url, description, anchor_text})
+- `backlinks_generated_at` - Når interne backlinks blev genereret
+- `external_backlinks` - Genererede eksterne backlinks (liste af {url, description, anchor_text})
+- `external_backlinks_generated_at` - Når eksterne backlinks blev genereret
 
 ## API Endpoints
 
@@ -130,7 +134,9 @@ Hver artikel indeholder:
 - `GET /api/news` - Hent alle/filtrerede nyheder
 - `GET /api/news/stats` - Statistik
 - `GET /api/news/{year}/{month}/{filename}` - Specifik artikel
-- `POST /api/news/{year}/{month}/{filename}/backlinks` - Generer backlinks
+- `POST /api/news/{year}/{month}/{filename}/backlinks` - Generer interne backlinks
+- `POST /api/news/{year}/{month}/{filename}/external-backlinks` - Generer eksterne backlinks
+- `POST /api/news/{year}/{month}/{filename}/backlinks-all` - Generer både interne og eksterne (parallel)
 
 ### Scraping
 - `POST /api/scrape` - Start scraping nyheder
@@ -141,23 +147,40 @@ Se [docs/API.md](docs/API.md) for fuld dokumentation med eksempler.
 
 ## Backlink Generation
 
+### Typer af Links
+
+#### Interne Links (Randers.dk)
+- Søges blandt lokalt scrapede randers.dk-sider
+- Garanteret at eksistere (verificeret lokal data)
+- Op til 5 links pr. artikel
+- Vises under "Relevante sider fra Randers.dk"
+
+#### Eksterne Links
+- Søges på Google Search for relevante eksterne websider
+- Max 3 links pr. artikel (kun meget høj relevans: 8+/10)
+- Kan være kommercielle sites hvis de har stærk relation til nyheden
+- Vises under "Forslag til eksterne links"
+
 ### Brug i Frontend
 
 1. **Åbn en artikel** ved at klikke på artikel-kortet
-2. **Generer backlinks:**
-   - `🤖 OpenAI` - Generer med OpenAI (hurtigt)
-   - `✨ Gemini` - Generer med Gemini (faktiske sider)
-   - `🔄 Sammenlign begge` - Kør begge samtidigt
-3. **Se resultaterne** side-by-side i modal
+2. **Generér links** ved at klikke på "✨ Generere links" knappen
+3. **Se resultaterne**:
+   - Interne links vises øverst
+   - Eksterne links vises dernæst
+   - Begge genereres parallelt for hurtig gennemførelse
 
 ### Brug via API
 
 ```bash
-# Med OpenAI
-curl -X POST http://localhost:8000/api/news/2025/12/artikel.json/backlinks?provider=openai
+# Generer BÅDE interne og eksterne links (parallel execution)
+curl -X POST http://localhost:8000/api/news/2026/01/artikel.json/backlinks-all
 
-# Med Gemini
-curl -X POST http://localhost:8000/api/news/2025/12/artikel.json/backlinks?provider=gemini
+# Generer kun interne links
+curl -X POST http://localhost:8000/api/news/2026/01/artikel.json/backlinks
+
+# Generer kun eksterne links
+curl -X POST http://localhost:8000/api/news/2026/01/artikel.json/external-backlinks
 ```
 
 Se [docs/BACKLINKS.md](docs/BACKLINKS.md) for dybde guide.

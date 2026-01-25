@@ -12,6 +12,9 @@ BASE_DIR = Path(__file__).parent.parent
 # Data directory for storing scraped news
 DATA_DIR = BASE_DIR / "data" / "news"
 
+# Pages directory for storing scraped randers.dk pages (for backlink search)
+PAGES_DIR = BASE_DIR / "data" / "pages"
+
 # Sitemap URL
 SITEMAP_URL = "https://www.randers.dk/sitemap.xml"
 
@@ -20,7 +23,7 @@ BASE_URL = "https://www.randers.dk"
 
 # Gemini configuration (only provider)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3-pro-preview")  # Gemini 3 Pro with thinking and Google Search
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")  # Gemini 2.0 Flash for structured outputs
 
 # Prompt template directory
 PROMPTS_DIR = BASE_DIR / "backend" / "prompts"

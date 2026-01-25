@@ -419,6 +419,45 @@ body {
   font-size: 1.25rem;
 }
 
+.backlinks-subsection {
+  margin-bottom: 2rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.backlinks-subsection:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.backlinks-subsection h4 {
+  color: #34495e;
+  margin-bottom: 1rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.external-backlinks .backlink-item {
+  border-left-color: #f39c12;
+}
+
+.external-backlinks .backlink-item:hover {
+  border-left-color: #d68910;
+  background-color: #fef9f0;
+  box-shadow: 0 2px 8px rgba(243, 156, 18, 0.15);
+}
+
+.external-backlink-item {
+  background-color: #fffdf7;
+  border-left: 4px solid #f39c12;
+}
+
+.external-backlink-item:hover {
+  background-color: #fef9f0;
+  border-left-color: #d68910;
+}
+
 .backlinks-info {
   color: #888;
   font-size: 0.875rem;

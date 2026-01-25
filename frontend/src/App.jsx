@@ -54,6 +54,22 @@ function App() {
       const response = await fetch(`${API_BASE}/api/news/stats`)
       const data = await response.json()
       setStats(data)
+      
+      // Auto-select the latest year and month
+      if (data.by_year_month) {
+        const years = Object.keys(data.by_year_month).sort((a, b) => b - a)
+        if (years.length > 0) {
+          const latestYear = years[0]
+          const months = Object.keys(data.by_year_month[latestYear])
+            .filter(key => key !== 'total')
+            .sort((a, b) => parseInt(b) - parseInt(a))
+          if (months.length > 0) {
+            const latestMonth = months[0]
+            setSelectedYear(latestYear)
+            setSelectedMonth(latestMonth)
+          }
+        }
+      }
     } catch (error) {
       console.error('Error fetching stats:', error)
     }
@@ -211,9 +227,9 @@ function App() {
 
     // Format month with leading zero if needed
     const monthFormatted = String(article.month).padStart(2, '0')
-    const apiUrl = `${API_BASE}/api/news/${article.year}/${monthFormatted}/${filename}/backlinks`
+    const apiUrl = `${API_BASE}/api/news/${article.year}/${monthFormatted}/${filename}/backlinks-all`
     
-    console.log('Generating backlinks with Gemini for:', {
+    console.log('Generating both internal and external backlinks for:', {
       year: article.year,
       month: monthFormatted,
       filename: filename,
@@ -260,8 +276,6 @@ function App() {
           console.error('Error refreshing selected article:', error)
         }
       }
-      
-      alert('Backlinks genereret med Gemini!')
       
     } catch (error) {
       console.error('Error generating backlinks:', error)
@@ -369,10 +383,6 @@ function App() {
                           )}
                           <div className="article-meta">
                             <span>Publiceret: {formatDate(article.publication_date)}</span>
-                            {article.last_modified && (
-                              <span>Opdateret: {formatDate(article.last_modified)}</span>
-                            )}
-                            <span>Scrapet: {formatDate(article.scraped_at)}</span>
                           </div>
                           <div className="article-card-actions">
                             {article.backlinks && article.backlinks.length > 0 ? (
@@ -389,14 +399,16 @@ function App() {
                               </button>
                             ) : null}
                             <div className="provider-buttons">
-                              <button
-                                className={`provider-button provider-gemini ${isLoading(getArticleId(article)) ? 'loading' : ''}`}
-                                onClick={(e) => generateBacklinks(article, e)}
-                                disabled={isLoading(getArticleId(article))}
-                                title="Generer backlinks med Google Gemini 3 Pro (med Google Search)"
-                              >
-                                {isLoading(getArticleId(article)) ? '⏳' : '✨'} Gemini
-                              </button>
+                              {(!article.backlinks || article.backlinks.length === 0) && (
+                                <button
+                                  className={`provider-button provider-gemini ${isLoading(getArticleId(article)) ? 'loading' : ''}`}
+                                  onClick={(e) => generateBacklinks(article, e)}
+                                  disabled={isLoading(getArticleId(article))}
+                                  title="Generer backlinks med Google Gemini 3 Pro (med Google Search)"
+                                >
+                                  {isLoading(getArticleId(article)) ? '⏳' : '✨'} Generere backlinks
+                                </button>
+                              )}
                             </div>
                             <a 
                               href={article.url} 
@@ -489,82 +501,131 @@ function App() {
             
             {/* Backlinks Comparison Section */}
             <div className="backlinks-section">
-              <h3>Backlinks</h3>
+              <h3>Links</h3>
               
               {/* Generate buttons in modal */}
-              <div className="modal-provider-buttons">
-                <button
-                  className={`provider-button provider-gemini ${isLoading(getArticleId(selectedArticle)) ? 'loading' : ''}`}
-                  onClick={(e) => generateBacklinks(selectedArticle, e)}
-                  disabled={isLoading(getArticleId(selectedArticle))}
-                >
-                  {isLoading(getArticleId(selectedArticle)) ? '⏳ Genererer...' : '✨ Generer med Gemini'}
-                </button>
-              </div>
+              {(!selectedArticle.backlinks || selectedArticle.backlinks.length === 0) && 
+               (!selectedArticle.external_backlinks || selectedArticle.external_backlinks.length === 0) && (
+                <div className="modal-provider-buttons">
+                  <button
+                    className={`provider-button provider-gemini ${isLoading(getArticleId(selectedArticle)) ? 'loading' : ''}`}
+                    onClick={(e) => generateBacklinks(selectedArticle, e)}
+                    disabled={isLoading(getArticleId(selectedArticle))}
+                  >
+                    {isLoading(getArticleId(selectedArticle)) ? '⏳ Genererer...' : '✨ Generere links'}
+                  </button>
+                </div>
+              )}
 
-              {/* Backlinks display */}
+              {/* Internal Backlinks display */}
               {(() => {
                 const hasSavedBacklinks = selectedArticle.backlinks?.length > 0
                 
-                // Show saved backlinks if we have them
                 if (hasSavedBacklinks) {
                   return (
                     <>
-                      <p className="backlinks-info">
-                        Gemt: {formatDate(selectedArticle.backlinks_generated_at)}
-                      </p>
-                      <div className="backlinks-intro">
-                        <p>Disse links kan bruges i nyhedsartiklen:</p>
+                      <div className="backlinks-subsection">
+                        <h4>Relevante sider fra Randers.dk</h4>
+                        <p className="backlinks-info">
+                          Gemt: {formatDate(selectedArticle.backlinks_generated_at)}
+                        </p>
+                        <ul className="backlinks-list">
+                          {selectedArticle.backlinks.map((backlink, index) => (
+                            <li key={index} className="backlink-item">
+                              <a 
+                                href={backlink.url} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="backlink-anchor-text"
+                                title={`Åbn ${backlink.url} i ny fane`}
+                              >
+                                {backlink.anchor_text}
+                                <svg className="backlink-external-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                  <polyline points="15 3 21 3 21 9"></polyline>
+                                  <line x1="10" y1="14" x2="21" y2="3"></line>
+                                </svg>
+                              </a>
+                              <a 
+                                href={backlink.url} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="backlink-url-display"
+                                title="Åbn i ny fane"
+                              >
+                                {backlink.url}
+                              </a>
+                              {backlink.description && (
+                                <p className="backlink-description">{backlink.description}</p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                      <ul className="backlinks-list">
-                        {selectedArticle.backlinks.map((backlink, index) => (
-                          <li key={index} className="backlink-item">
-                            {backlink.description && (
-                              <p className="backlink-description">{backlink.description}</p>
-                            )}
-                            <a 
-                              href={backlink.url} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="backlink-anchor-text"
-                              title={`Åbn ${backlink.url} i ny fane`}
-                            >
-                              {backlink.anchor_text}
-                              <svg className="backlink-external-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-                                <polyline points="15 3 21 3 21 9"></polyline>
-                                <line x1="10" y1="14" x2="21" y2="3"></line>
-                              </svg>
-                            </a>
-                            <a 
-                              href={backlink.url} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="backlink-url-display"
-                              title="Åbn i ny fane"
-                            >
-                              {backlink.url}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
                     </>
                   )
                 }
                 
-                // No results yet
-                return (
-                  <p className="no-backlinks-text">Ingen backlinks endnu. Brug knappen ovenfor for at generere.</p>
-                )
+                return null
               })()}
-            </div>
-            
-            <div className="article-meta-footer">
-              <p><strong>URL:</strong> <a href={selectedArticle.url} target="_blank" rel="noopener noreferrer">{selectedArticle.url}</a></p>
-              {selectedArticle.last_modified && (
-                <p><strong>Opdateret:</strong> {formatDate(selectedArticle.last_modified)}</p>
+
+              {/* External Backlinks display */}
+              {(() => {
+                const hasExternalBacklinks = selectedArticle.external_backlinks?.length > 0
+                
+                if (hasExternalBacklinks) {
+                  return (
+                    <>
+                      <div className="backlinks-subsection external-backlinks">
+                        <h4>Forslag til eksterne links</h4>
+                        <p className="backlinks-info">
+                          Gemt: {formatDate(selectedArticle.external_backlinks_generated_at)}
+                        </p>
+                        <ul className="backlinks-list">
+                          {selectedArticle.external_backlinks.map((backlink, index) => (
+                            <li key={index} className="backlink-item external-backlink-item">
+                              <a 
+                                href={backlink.url} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="backlink-anchor-text"
+                                title={`Åbn ${backlink.url} i ny fane`}
+                              >
+                                {backlink.anchor_text}
+                                <svg className="backlink-external-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                  <polyline points="15 3 21 3 21 9"></polyline>
+                                  <line x1="10" y1="14" x2="21" y2="3"></line>
+                                </svg>
+                              </a>
+                              <a 
+                                href={backlink.url} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="backlink-url-display"
+                                title="Åbn i ny fane"
+                              >
+                                {backlink.url}
+                              </a>
+                              {backlink.description && (
+                                <p className="backlink-description">{backlink.description}</p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </>
+                  )
+                }
+                
+                return null
+              })()}
+
+              {/* No backlinks message */}
+              {(!selectedArticle.backlinks || selectedArticle.backlinks.length === 0) && 
+               (!selectedArticle.external_backlinks || selectedArticle.external_backlinks.length === 0) && (
+                <p className="no-backlinks-text">Ingen links endnu. Brug knappen ovenfor for at generere.</p>
               )}
-              <p><strong>Scrapet:</strong> {formatDate(selectedArticle.scraped_at)}</p>
             </div>
           </div>
         </div>

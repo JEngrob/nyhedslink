@@ -94,32 +94,51 @@ content = response.output[0].content[0].text
 1. Indlæser samme prompt template
 2. Tilføjer Google Search instruktioner
 3. Kalder Google Gemini 3 Pro med:
-   - Google Search tool (live søgning)
-   - Extended thinking config (LOW level)
-4. Gemini søger på `site:randers.dk` + relevante keywords
+   - **Google Search tool (Grounding)** - Tvinger Gemini til kun at bruge URLs fra Google Search resultater
+4. Gemini søger automatisk på `site:randers.dk` + relevante keywords
 5. Parser JSON response fra Gemini
-6. Validerer URLs
-7. Gemmer backlinks
+6. **STRICT validering:** Kun accepterer URLs som faktisk returneres fra `grounding_chunks` (Google Search resultater)
+7. Logger alle URLs, search queries, og accept/reject beslutninger
+8. Gemmer kun validerede backlinks
 
 **Key Methods:**
 ```python
 generate_backlinks(article_title, article_teaser, article_content)
-  → List[BacklinkSuggestion]
+  → List[BacklinkSuggestion]  # Alle URLs er grounded (fra Google Search)
+  
+validate_url_from_grounding(url, grounding_chunks)
+  → (is_valid, source_url, search_query)
+  # Validerer at URL faktisk kom fra Google Search
+  
+extract_urls_from_grounding_chunks(grounding_chunks)
+  → Set[str]  # Ekstrahér alle URLs fra Google Search resultater
   
 save_backlinks_to_article(year, month, filename, backlinks)
   → Opdaterer artikel JSON-fil
 ```
 
+**Grounding with Google Search:**
+
+Gemini bruger nu **Grounding with Google Search** som eliminerer hallucination ved design:
+
+- Gemini kan **KUN** returnere URLs som faktisk findes i Google Search resultater
+- Alle foreslåede URLs valideres mod `grounding_chunks` (de faktiske search result URLs)
+- URLs der ikke er i search results bliver **automatisk afvist** (det er hallucination)
+- Systemet logger alle search queries, resultater, og valideringsbeslutninger
+
 **Fordele:**
+- ✅ **Eliminerer hallucination ved design** - Gemini kan kun bruge URLs fra Google Search
+- ✅ **Transparent** - Logs viser præcis hvilke URLs kom fra hvilken search query
+- ✅ **Verificeret** - Alle URLs er faktisk returneret af Google Search
+- ✅ **Audit trail** - Frontend kan vise kilder for hver backlink
 - ✅ Bruger live Google Search
 - ✅ Finder kun faktiske eksisterende sider
 - ✅ Søger på alle subsites (naturcenter.randers.dk, birkebo.randers.dk, osv.)
-- ✅ Extended thinking for bedre ræsonnering
 
 **Ulemper:**
-- ❌ Langsomere (Google Search API calls)
-- ❌ Kræver internet forbindelse
-- ❌ Kan være uforudsigelig output
+- ⚠️ Langsomere (Google Search API calls)
+- ⚠️ Kræver internet forbindelse
+- ⚠️ Hvis Google Search finder 0 resultater, returneres tom liste (ikke dårlige URLs)
 
 ---
 
@@ -171,6 +190,9 @@ class BacklinkSuggestion(BaseModel):
     url: str                  # "https://randers.dk/borger/fritid/..."
     description: str          # Beskrivelse + relevans (10-50+ ord)
     anchor_text: str          # Aktiv linktekst (5-30 ord)
+    source_url: Optional[str] = None  # URL fra Google Search resultat (hvor det blev fundet)
+    search_query: Optional[str] = None  # Search query der fandt denne URL
+    grounded: bool = False    # Marker at dette kom fra Google Search (ikke hallucination)
 ```
 
 ### Artikel JSON Format
@@ -225,13 +247,16 @@ POST http://localhost:8000/api/news/2026/01/artikel-titel.json/backlinks?provide
 ```json
 {
   "status": "success",
-  "provider": "openai",
-  "message": "Generated 3 backlinks using openai",
+  "provider": "gemini",
+  "message": "Generated 3 backlinks using Gemini with Google Search Grounding",
   "backlinks": [
     {
       "url": "https://randers.dk/borger/fritid/idraet/",
       "description": "Randers Kommunes idrætssider med oversigt over alle lokale idrætsforeninger...",
-      "anchor_text": "Se alle lokale idrætsforeninger"
+      "anchor_text": "Se alle lokale idrætsforeninger",
+      "source_url": null,
+      "search_query": null,
+      "grounded": true
     },
     {
       "url": "https://randers.dk/randers-talent-og-elite/",
@@ -363,6 +388,107 @@ python-dotenv>=1.0.0   # Environment variables
 
 ---
 
+## Preventing Hallucinations: Grounding with Google Search
+
+### Problem
+
+AI-modeller kan "hallucinere" URLs - dvs. foreslå URLs der ikke eksisterer, baseret på træningsdata eller mønstre de har set. Dette er et kendt problem med LLM'er.
+
+### Løsning: Grounding with Google Search
+
+Systemet bruger nu **Grounding with Google Search** fra Google Gemini API, som eliminerer hallucination ved design:
+
+1. **Gemini søger automatisk** med Google Search når `google_search` tool er aktiveret
+2. **Alle URLs valideres** mod `grounding_chunks` - de faktiske URLs fra Google Search resultater
+3. **URLs uden for search results afvises** automatisk (det er hallucination)
+4. **Transparency logging** viser præcis hvilke URLs kom fra hvilken search query
+
+### Hvordan det virker
+
+```mermaid
+flowchart TD
+    A["Gemini API Request"] -->|"google_search tool enabled"| B["Gemini søger automatisk"]
+    B -->|"site:randers.dk kultur"| C["Google Search"]
+    C -->|"Returnerer 5 URLs"| D["grounding_chunks"]
+    D -->|"Gemini foreslår 3 URLs"| E["Validering"]
+    E -->|"URL i chunks?"| F{"✓ Ja"}
+    E -->|"URL ikke i chunks?"| G{"✗ Nej - AFVIS"}
+    F -->|"ACCEPTER"| H["Backlink gemmes"]
+    G -->|"REJECT"| I["Log warning"]
+```
+
+### Validering Process
+
+1. **Google Search kører automatisk** når Gemini kaldes med `google_search` tool
+2. **Search queries logges** - f.eks. `["site:randers.dk kultur", "site:birkebo.randers.dk aktiviteter"]`
+3. **Grounding chunks ekstraheres** - alle faktiske URLs fra search results
+4. **Hver foreslået URL valideres:**
+   - Er URL i `grounding_chunks`? → ACCEPTER
+   - Er URL ikke i `grounding_chunks`? → AFVIS (hallucination)
+
+### Logging Eksempel
+
+Når backlinks genereres, ser du logs som dette:
+
+```
+[GROUNDING] Starting backlink generation for article: De nominerede til årets sportspriser...
+[GROUNDING] Google Search queries executed: ['site:randers.dk idræt sport', 'site:randers.dk talent']
+[GROUNDING] Search returned 8 URLs
+[GROUNDING] Extracted 8 unique URLs from search results
+[GROUNDING] Gemini proposed 3 backlinks
+[GROUNDING] URL ACCEPTED: https://randers.dk/borger/fritid/idraet/ (from search results)
+[GROUNDING] URL ACCEPTED: https://randers.dk/randers-talent-og-elite/ (from search results)
+[GROUNDING] URL REJECTED (not in search results - hallucination): https://fake-site.randers.dk/news/
+[GROUNDING] Final result: 2 validated backlinks (all from Google Search)
+```
+
+### Response Format
+
+Hver backlink indeholder nu grounding information:
+
+```json
+{
+  "url": "https://randers.dk/borger/fritid/idraet/",
+  "description": "...",
+  "anchor_text": "...",
+  "source_url": null,
+  "search_query": null,
+  "grounded": true
+}
+```
+
+- `grounded: true` betyder at URL'en kom fra Google Search (ikke hallucination)
+- `source_url` og `search_query` kan bruges til at vise kilder i frontend
+
+### Hvad sker der hvis Google Search finder 0 resultater?
+
+Systemet returnerer en **tom liste** med besked:
+
+```json
+{
+  "status": "success",
+  "provider": "gemini",
+  "message": "No backlinks found. Google Search did not return any relevant results for this article.",
+  "backlinks": [],
+  "grounding_info": {
+    "all_urls_grounded": true,
+    "note": "All returned URLs are verified from Google Search results"
+  }
+}
+```
+
+Dette er **bedre end at returnere dårlige/hallucinated URLs**.
+
+### Fordele
+
+✅ **Eliminerer hallucination ved design** - Gemini kan kun bruge URLs fra Google Search  
+✅ **Transparent** - Logs viser præcis hvilke URLs kom fra hvilken search query  
+✅ **Verificeret** - Alle URLs er faktisk returneret af Google Search  
+✅ **Audit trail** - Frontend kan vise kilder for hver backlink  
+✅ **Fejlresistent** - Hvis Google Search finder intet, returner tom liste (ikke dårlige URLs)
+
+---
+
 ## Fejlfinding
 
 ### Problem: "Invalid response format from OpenAI"
@@ -394,15 +520,21 @@ python-dotenv>=1.0.0   # Environment variables
 - Det er trade-off for aktuelle og faktiske resultater
 - Både OpenAI og Gemini bruger nu web search, så begge vil være langsommere men mere præcise
 
-### Problem: Backlinks som ikke eksisterer
+### Problem: Backlinks som ikke eksisterer (Hallucination)
 
-**Årsag:** Selv med web search kan der være edge cases
+**Årsag:** Dette problem er nu løst med Grounding with Google Search
 
 **Løsning:**
-1. Både OpenAI og Gemini bruger nu web search, så dette bør være sjældent
-2. Manuelt verificer alle links inden brug
-3. Rediger artikel JSON hvis nogle links er forkerte
-4. Hvis problemet fortsætter, check at web search tool er aktiveret korrekt
+1. ✅ Gemini bruger nu Grounding med Google Search - alle URLs valideres mod search results
+2. ✅ URLs der ikke er i Google Search resultater bliver automatisk afvist
+3. ✅ Check logs for `[GROUNDING]` beskeder - de viser hvilke URLs blev accepteret/afvist
+4. ✅ Hvis du stadig ser dårlige URLs, check at `google_search` tool er aktiveret i `gemini_service.py`
+5. ✅ Manuelt verificer links inden brug (selvom de nu er grounded)
+
+**Hvis Google Search finder 0 resultater:**
+- Systemet returnerer tom liste (ikke dårlige URLs)
+- Dette er forventet hvis artiklen handler om noget der ikke findes på randers.dk
+- Prøv at være mere specifik i artikel-teksten eller accepter at der ikke er relevante backlinks
 
 ### Problem: URL validering fejler
 

@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from typing import List, Optional
 from pathlib import Path
 import json
+import logging
 from datetime import datetime
 from urllib.parse import unquote
 
@@ -14,6 +15,14 @@ from backend.models import NewsArticle
 from backend.gemini_service import GeminiBacklinkService
 from backend.page_scraper import PageScraper
 from backend.sitemap_scraper import SitemapPageScraper
+
+# Setup logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Randers News Scraper API")
 
@@ -235,7 +244,10 @@ def get_article(year: int, month: int, filename: str):
 @app.post("/api/news/{year}/{month}/{filename:path}/backlinks")
 def generate_backlinks(year: int, month: int, filename: str):
     """
-    Generate backlinks for a specific news article using Gemini.
+    Generate internal backlinks for a specific news article using Gemini with local page search.
+    
+    Uses local scraped pages (data/pages/) as candidates - all URLs are guaranteed to exist.
+    Returns up to 5 backlinks, sorted by relevance.
     
     Args:
         year: Article year
@@ -262,7 +274,7 @@ def generate_backlinks(year: int, month: int, filename: str):
         if not article_title or not article_content:
             raise HTTPException(status_code=400, detail="Article missing required fields")
         
-        # Generate backlinks using Gemini
+        # Generate backlinks using local pages + Gemini
         service = GeminiBacklinkService()
         
         backlinks = service.generate_backlinks(
@@ -271,16 +283,237 @@ def generate_backlinks(year: int, month: int, filename: str):
             article_content=article_content
         )
         
+        # Handle case where no backlinks were found
+        if len(backlinks) == 0:
+            return {
+                "status": "success",
+                "provider": "gemini-local",
+                "message": "No relevant backlinks found for this article.",
+                "backlinks": [],
+                "info": {
+                    "source": "local_pages",
+                    "note": "Searched local pages but found no relevant matches"
+                }
+            }
+        
         # Save backlinks to article file
         service.save_backlinks_to_article(year, month, filename, backlinks)
         
         # Return backlinks
         return {
             "status": "success",
-            "provider": "gemini",
-            "message": f"Generated {len(backlinks)} backlinks using Gemini",
-            "backlinks": [bl.dict() for bl in backlinks]
+            "provider": "gemini-local",
+            "message": f"Generated {len(backlinks)} backlink(s) from local pages",
+            "backlinks": [bl.model_dump() for bl in backlinks],
+            "info": {
+                "source": "local_pages",
+                "all_urls_verified": True,
+                "note": "All URLs are from locally scraped pages - guaranteed to exist"
+            }
         }
+        
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error generating backlinks: {str(e)}")
+
+
+@app.post("/api/news/{year}/{month}/{filename:path}/external-backlinks")
+def generate_external_backlinks(year: int, month: int, filename: str):
+    """
+    Generate external backlinks for a specific news article using Gemini with Google Search.
+    
+    Searches for external websites and resources that are highly relevant to the article.
+    Returns up to 3 backlinks with high relevance scores (8+), sorted by relevance.
+    
+    Args:
+        year: Article year
+        month: Article month
+        filename: Article filename
+    """
+    # URL decode filename in case it's encoded
+    filename = unquote(filename)
+    filepath = DATA_DIR / str(year) / f"{month:02d}" / filename
+    
+    if not filepath.exists():
+        raise HTTPException(status_code=404, detail="Article not found")
+    
+    try:
+        # Read article data
+        with open(filepath, 'r', encoding='utf-8') as f:
+            article_data = json.load(f)
+        
+        # Extract article information
+        article_title = article_data.get("title", "")
+        article_teaser = article_data.get("teaser", "")
+        article_content = article_data.get("content_markdown", "")
+        
+        if not article_title or not article_content:
+            raise HTTPException(status_code=400, detail="Article missing required fields")
+        
+        # Generate external backlinks using Google Search + Gemini
+        service = GeminiBacklinkService()
+        
+        external_backlinks = service.generate_external_backlinks(
+            article_title=article_title,
+            article_teaser=article_teaser,
+            article_content=article_content
+        )
+        
+        # Handle case where no external backlinks were found
+        if len(external_backlinks) == 0:
+            return {
+                "status": "success",
+                "provider": "gemini-google-search",
+                "message": "No highly relevant external links found for this article.",
+                "external_backlinks": [],
+                "info": {
+                    "source": "external_google_search",
+                    "note": "Searched external sources but found no links with high relevance (8+)"
+                }
+            }
+        
+        # Save external backlinks to article file
+        service.save_external_backlinks_to_article(year, month, filename, external_backlinks)
+        
+        # Return external backlinks
+        return {
+            "status": "success",
+            "provider": "gemini-google-search",
+            "message": f"Generated {len(external_backlinks)} external backlink(s)",
+            "external_backlinks": [bl.model_dump() for bl in external_backlinks],
+            "info": {
+                "source": "external_google_search",
+                "all_urls_verified": True,
+                "note": "External links with high relevance (8+)"
+            }
+        }
+        
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error generating external backlinks: {str(e)}")
+
+
+@app.post("/api/news/{year}/{month}/{filename:path}/backlinks-all")
+def generate_all_backlinks(year: int, month: int, filename: str):
+    """
+    Generate both internal and external backlinks for a specific news article (parallel execution).
+    
+    This endpoint:
+    1. Generates internal backlinks (from local randers.dk pages)
+    2. Generates external backlinks (from Google Search) - in parallel
+    3. Returns both results together
+    
+    Args:
+        year: Article year
+        month: Article month
+        filename: Article filename
+    """
+    import threading
+    
+    # URL decode filename in case it's encoded
+    filename = unquote(filename)
+    filepath = DATA_DIR / str(year) / f"{month:02d}" / filename
+    
+    if not filepath.exists():
+        raise HTTPException(status_code=404, detail="Article not found")
+    
+    try:
+        # Read article data
+        with open(filepath, 'r', encoding='utf-8') as f:
+            article_data = json.load(f)
+        
+        # Extract article information
+        article_title = article_data.get("title", "")
+        article_teaser = article_data.get("teaser", "")
+        article_content = article_data.get("content_markdown", "")
+        
+        if not article_title or not article_content:
+            raise HTTPException(status_code=400, detail="Article missing required fields")
+        
+        # Initialize service
+        service = GeminiBacklinkService()
+        
+        # Storage for results
+        results = {
+            "backlinks": [],
+            "external_backlinks": [],
+            "errors": {
+                "backlinks": None,
+                "external_backlinks": None
+            }
+        }
+        
+        # Function to generate internal backlinks (runs in thread)
+        def generate_internal():
+            try:
+                results["backlinks"] = service.generate_backlinks(
+                    article_title=article_title,
+                    article_teaser=article_teaser,
+                    article_content=article_content
+                )
+            except Exception as e:
+                results["errors"]["backlinks"] = str(e)
+                logger.error(f"Error generating internal backlinks: {e}")
+        
+        # Function to generate external backlinks (runs in thread)
+        def generate_external():
+            try:
+                results["external_backlinks"] = service.generate_external_backlinks(
+                    article_title=article_title,
+                    article_teaser=article_teaser,
+                    article_content=article_content
+                )
+            except Exception as e:
+                results["errors"]["external_backlinks"] = str(e)
+                logger.error(f"Error generating external backlinks: {e}")
+        
+        # Start both threads in parallel
+        thread_internal = threading.Thread(target=generate_internal, daemon=False)
+        thread_external = threading.Thread(target=generate_external, daemon=False)
+        
+        thread_internal.start()
+        thread_external.start()
+        
+        # Wait for both to complete
+        thread_internal.join()
+        thread_external.join()
+        
+        # Save both to article file
+        if results["backlinks"]:
+            service.save_backlinks_to_article(year, month, filename, results["backlinks"])
+        
+        if results["external_backlinks"]:
+            service.save_external_backlinks_to_article(year, month, filename, results["external_backlinks"])
+        
+        # Prepare response
+        response = {
+            "status": "success",
+            "message": f"Generated {len(results['backlinks'])} internal and {len(results['external_backlinks'])} external backlink(s)",
+            "backlinks": [bl.model_dump() for bl in results["backlinks"]],
+            "external_backlinks": [bl.model_dump() for bl in results["external_backlinks"]],
+            "info": {
+                "internal_source": "local_pages",
+                "external_source": "google_search",
+                "generated_in_parallel": True,
+                "note": "Both internal and external backlinks were generated simultaneously"
+            }
+        }
+        
+        # Add error messages if any occurred
+        if results["errors"]["backlinks"]:
+            response["warnings"] = {"backlinks": results["errors"]["backlinks"]}
+        if results["errors"]["external_backlinks"]:
+            if "warnings" not in response:
+                response["warnings"] = {}
+            response["warnings"]["external_backlinks"] = results["errors"]["external_backlinks"]
+        
+        return response
         
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
