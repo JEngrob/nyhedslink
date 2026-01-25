@@ -1,83 +1,205 @@
 # Randers News Scraper
 
-Webapplikation til at scrape og gemme nyheder fra Randers kommunes hjemmeside.
+Webapplikation til at scrape og gemme nyheder fra Randers kommunes hjemmeside, med AI-drevet backlink-generation og sammenligning af providers.
 
-## Struktur
+## 🚀 Quick Start
 
-- **Backend**: Python/FastAPI
-- **Frontend**: React
-- **Data**: JSON-filer organiseret efter år/måned
-
-## Setup
-
-### Installer Dependencies
-
-**Backend:**
+**Første gang:**
 ```bash
-pip install -r backend/requirements.txt
+npm run setup
 ```
 
-**Frontend:**
+**Udvikling (hver dag):**
 ```bash
-cd frontend
-npm install
-```
-
-### Start Servere
-
-**Nem metode - Start begge servere med et script:**
-
-Windows PowerShell:
-```powershell
-.\start-servers.ps1
-```
-
-Windows CMD:
-```cmd
-start-servers.bat
-```
-
-**Manuel metode - Start hver server i separat terminal:**
-
-**Terminal 1 - Backend:**
-```bash
-# Fra projekt roden
-python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-**Terminal 2 - Frontend:**
-```bash
-cd frontend
 npm run dev
 ```
 
-Backend API: `http://localhost:8000`  
-Frontend: `http://localhost:5173`  
-API dokumentation: `http://localhost:8000/docs`
+Det var det! Besøg http://localhost:5173 i din browser.
 
-## Bruge scraperen
+## 🎯 Features
 
-1. Send POST request til `/api/scrape` for at starte scraping:
+- 📰 **Browse nyheder** - Filtrér efter år og måned
+- 🤖 **AI Backlink Generation** - Generer automatiske interne links
+  - **OpenAI (GPT-5.1)** - Hurtig, baseret på træningsdata
+  - **Google Gemini 3 Pro** - Finder faktiske sider med Google Search
+- 🔄 **Provider Sammenligning** - Se begge providers side-by-side
+- 📊 **Statistik** - Oversigt over scrapede nyheder
+- 🔍 **Modal View** - Læs fuldt artikelindhold med Markdown rendering
+
+## Adresser
+
+- **Frontend**: http://localhost:5173
+- **Backend API**: http://localhost:8000
+- **API Dokumentation**: http://localhost:8000/docs
+
+## Tilgængelige npm kommandoer
+
 ```bash
-curl -X POST http://localhost:8000/api/scrape
+npm run setup       # Installér Python + npm packages (kun første gang)
+npm run dev         # Start begge servere med live-reload
+npm run build       # Build frontend til produktion
+npm run start       # Start kun backend server (produktion)
+npm run install-all # Geninstallér alt
+npm run lint        # Tjek frontend-kode
+npm run preview     # Forhåndsvis built frontend
 ```
 
-2. Se scrapede nyheder via `/api/news`:
-```bash
-curl http://localhost:8000/api/news
+## 📚 Dokumentation
+
+Se dedikerede dokumentations-filer for dybere information:
+
+- **[docs/BACKLINKS.md](docs/BACKLINKS.md)** - Backlink-generation guide
+  - Hvordan systemet fungerer
+  - OpenAI vs Gemini sammenligning
+  - Prompt-template forklaring
+  - Fejlfinding
+  
+- **[docs/API.md](docs/API.md)** - Komplet API reference
+  - Alle endpoints
+  - Query parameters & responses
+  - cURL & JavaScript eksempler
+  
+- **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** - System arkitektur
+  - Data flow diagrams
+  - Component arkitektur
+  - File I/O operationer
+
+## Struktur
+
+```
+nyhedslink/
+├── backend/                    # Python FastAPI backend
+│   ├── main.py                # API endpoints
+│   ├── models.py              # Data models (Pydantic)
+│   ├── config.py              # Configuration
+│   ├── openai_service.py      # OpenAI backlink service
+│   ├── gemini_service.py      # Gemini backlink service
+│   ├── scraper.py             # News scraper
+│   ├── page_scraper.py        # Page crawler
+│   ├── sitemap_scraper.py     # Sitemap parser
+│   ├── requirements.txt       # Dependencies
+│   └── prompts/
+│       └── backlink_generation.md  # AI prompt template
+│
+├── frontend/                   # React + Vite frontend
+│   ├── src/
+│   │   ├── App.jsx            # Main React component
+│   │   ├── main.jsx           # Entry point
+│   │   ├── App.css            # Styling
+│   │   └── index.css          # Global styles
+│   ├── package.json
+│   ├── vite.config.js
+│   └── index.html
+│
+├── data/                       # Scrapede data
+│   ├── news/YYYY/MM/          # Articles (*.json)
+│   ├── pages/                 # Scraped pages
+│   └── pages_old/             # Archived
+│
+├── docs/                       # Documentation
+│   ├── BACKLINKS.md           # Backlink guide
+│   ├── API.md                 # API reference
+│   └── ARCHITECTURE.md        # System design
+│
+├── scripts/                    # Utility scripts
+├── package.json               # Root npm config
+├── README.md                  # This file
+├── start-dev.js               # Dev launcher
+├── start-prod.js              # Prod launcher
+└── setup-python.js            # Python setup
 ```
 
-## Data struktur
+## Data format
 
-Nyheder gemmes i `data/news/YYYY/MM/{slug}.json`
+Nyheder gemmes som JSON-filer i `data/news/YYYY/MM/{slug}.json`
 
-Hver JSON-fil indeholder:
-- `url`: Artikel URL
-- `title`: Titel
-- `publication_date`: Publiceringsdato
-- `teaser`: Teaser/manchet tekst
-- `content_html`: HTML indhold
-- `last_modified`: Senest opdateret (fra sitemap)
-- `scraped_at`: Når den blev scrapet
-- `year`: År
-- `month`: Måned
+Hver artikel indeholder:
+- `url` - Artikel URL
+- `title` - Titel
+- `publication_date` - Publiceringsdato
+- `teaser` - Manchet tekst
+- `content_html` - HTML indhold
+- `content_markdown` - Markdown indhold
+- `last_modified` - Senest opdateret fra sitemap
+- `scraped_at` - Når den blev scrapet
+- `backlinks` - Genererede backlinks (liste af {url, description, anchor_text})
+- `backlinks_generated_at` - Når backlinks blev genereret
+- `backlinks_provider` - Hvilken provider blev brugt ("openai" eller "gemini")
+
+## API Endpoints
+
+### News
+- `GET /api/news` - Hent alle/filtrerede nyheder
+- `GET /api/news/stats` - Statistik
+- `GET /api/news/{year}/{month}/{filename}` - Specifik artikel
+- `POST /api/news/{year}/{month}/{filename}/backlinks` - Generer backlinks
+
+### Scraping
+- `POST /api/scrape` - Start scraping nyheder
+- `POST /api/scrape-pages` - Start page crawling
+- `POST /api/scrape-sitemap-pages` - Start sitemap scraping
+
+Se [docs/API.md](docs/API.md) for fuld dokumentation med eksempler.
+
+## Backlink Generation
+
+### Brug i Frontend
+
+1. **Åbn en artikel** ved at klikke på artikel-kortet
+2. **Generer backlinks:**
+   - `🤖 OpenAI` - Generer med OpenAI (hurtigt)
+   - `✨ Gemini` - Generer med Gemini (faktiske sider)
+   - `🔄 Sammenlign begge` - Kør begge samtidigt
+3. **Se resultaterne** side-by-side i modal
+
+### Brug via API
+
+```bash
+# Med OpenAI
+curl -X POST http://localhost:8000/api/news/2025/12/artikel.json/backlinks?provider=openai
+
+# Med Gemini
+curl -X POST http://localhost:8000/api/news/2025/12/artikel.json/backlinks?provider=gemini
+```
+
+Se [docs/BACKLINKS.md](docs/BACKLINKS.md) for dybde guide.
+
+## Miljøvariabler
+
+Konfigurér følgende i `.env`:
+
+```env
+# OpenAI Configuration
+OPENAI_API_KEY=sk-proj-xxxxx...
+OPENAI_MODEL=gpt-5.1
+
+# Google Gemini Configuration
+GEMINI_API_KEY=AIzaSy...
+GEMINI_MODEL=gemini-3-pro-preview
+
+# Default backlink provider
+BACKLINK_PROVIDER=openai  # eller "gemini"
+```
+
+## Teknologi Stack
+
+- **Frontend:** React 18, Vite, React Markdown
+- **Backend:** FastAPI, Python 3.8+
+- **AI:** OpenAI SDK (2.0+), Google Genai SDK (1.0+)
+- **Data:** JSON files, File system storage
+- **Styling:** CSS3
+
+## Requirements
+
+- Node.js 16+
+- Python 3.8+
+- OpenAI API key (for backlink generation)
+- Google Gemini API key (optional, for Gemini provider)
+
+## Fejlfinding
+
+Se [docs/BACKLINKS.md#fejlfinding](docs/BACKLINKS.md#fejlfinding) for løsninger på:
+- Invalid response format
+- Missing API keys
+- Slow performance
+- URL validation errors
