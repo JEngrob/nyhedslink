@@ -1,6 +1,6 @@
 # Randers News Scraper
 
-Webapplikation til at scrape og gemme nyheder fra Randers kommunes hjemmeside, med AI-drevet backlink-generation og sammenligning af providers.
+Webapplikation til at scrape og gemme nyheder fra Randers kommunes hjemmeside, med AI-drevet backlink-generation vha. Google Gemini 3 Pro.
 
 ## 🚀 Quick Start
 
@@ -19,10 +19,8 @@ Det var det! Besøg http://localhost:5173 i din browser.
 ## 🎯 Features
 
 - 📰 **Browse nyheder** - Filtrér efter år og måned
-- 🤖 **AI Backlink Generation** - Generer automatiske interne links
-  - **OpenAI (GPT-5.1)** - Hurtig, baseret på træningsdata
-  - **Google Gemini 3 Pro** - Finder faktiske sider med Google Search
-- 🔄 **Provider Sammenligning** - Se begge providers side-by-side
+- ✨ **AI Backlink Generation** - Generer automatiske interne links med Google Gemini 3 Pro
+  - **Google Gemini 3 Pro** - Finder faktiske eksisterende sider med live Google Search
 - 📊 **Statistik** - Oversigt over scrapede nyheder
 - 🔍 **Modal View** - Læs fuldt artikelindhold med Markdown rendering
 
