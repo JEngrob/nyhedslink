@@ -15,6 +15,7 @@ from backend.models import NewsArticle
 from backend.gemini_service import GeminiBacklinkService
 from backend.page_scraper import PageScraper
 from backend.sitemap_scraper import SitemapPageScraper
+import threading
 
 # Setup logging
 logging.basicConfig(
@@ -25,6 +26,20 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Randers News Scraper API")
+
+# Global state for scraping progress
+scraping_progress = {
+    "is_running": False,
+    "current": 0,
+    "total": 0,
+    "scraped": 0,
+    "failed": 0,
+    "skipped": 0,
+    "updated": 0,
+    "current_url": None,
+    "error": None
+}
+scraping_lock = threading.Lock()
 
 # Ensure UTF-8 encoding for all responses
 @app.middleware("http")
@@ -37,7 +52,7 @@ async def add_charset_header(request, call_next):
 # Enable CORS for React frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173", "http://localhost:5174"],  # React default ports
+    allow_origins=["http://localhost:3000", "http://localhost:3002", "http://localhost:5173", "http://localhost:5174"],  # React default ports
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -90,34 +105,117 @@ def read_root():
 
 
 @app.post("/api/scrape")
-def start_scraping(years: str = "2025"):
+def start_scraping(years: str = None):
     """
-    Start scraping news articles from sitemap.
+    Start scraping news articles from sitemap in background.
     
     Args:
         years: Comma-separated list of years to scrape (e.g., "2024,2025,2026").
-               Default is "2025".
+               Default is None, which means scrape ALL years (no filter).
     
     Returns:
-        Scraping results
+        Status message indicating scraping has started
     """
-    try:
-        # Parse years parameter
-        year_list = [int(y.strip()) for y in years.split(',') if y.strip()]
-        if not year_list:
-            year_list = [2025]
+    global scraping_progress
+    
+    with scraping_lock:
+        if scraping_progress["is_running"]:
+            raise HTTPException(status_code=409, detail="Scraping is already running")
         
-        scraper = NewsScraper()
-        results = scraper.scrape_all(years=year_list)
+        # Reset progress
+        scraping_progress = {
+            "is_running": True,
+            "current": 0,
+            "total": 0,
+            "scraped": 0,
+            "failed": 0,
+            "skipped": 0,
+            "updated": 0,
+            "current_url": None,
+            "error": None
+        }
+    
+    try:
+        # Parse years parameter - if None or empty, use None to scrape all years
+        year_list = None
+        if years:
+            year_list = [int(y.strip()) for y in years.split(',') if y.strip()]
+            if not year_list:
+                year_list = None
+        
+        def run_scraping():
+            global scraping_progress
+            try:
+                scraper = NewsScraper()
+                # Pass progress callback
+                results = scraper.scrape_all(years=year_list, progress_callback=update_progress)
+                
+                with scraping_lock:
+                    scraping_progress["is_running"] = False
+                    scraping_progress["scraped"] = results.get("scraped", 0)
+                    scraping_progress["failed"] = results.get("failed", 0)
+                    scraping_progress["skipped"] = results.get("skipped", 0)
+                    scraping_progress["updated"] = results.get("updated", 0)
+            except Exception as e:
+                with scraping_lock:
+                    scraping_progress["is_running"] = False
+                    scraping_progress["error"] = str(e)
+                logger.error(f"Scraping failed: {e}", exc_info=True)
+        
+        # Start scraping in background thread
+        thread = threading.Thread(target=run_scraping, daemon=True)
+        thread.start()
+        
+        years_msg = ', '.join(map(str, year_list)) if year_list else "alle år"
         return {
-            "status": "success",
-            "message": f"Scraping completed for years: {', '.join(map(str, year_list))}",
-            "results": results
+            "status": "started",
+            "message": f"Scraping started for years: {years_msg}"
         }
     except ValueError as e:
+        with scraping_lock:
+            scraping_progress["is_running"] = False
         raise HTTPException(status_code=400, detail=f"Invalid years parameter: {str(e)}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Scraping failed: {str(e)}")
+        with scraping_lock:
+            scraping_progress["is_running"] = False
+        raise HTTPException(status_code=500, detail=f"Failed to start scraping: {str(e)}")
+
+
+def update_progress(current: int, total: int, url: str, scraped: int, failed: int, skipped: int, updated: int):
+    """Update scraping progress."""
+    global scraping_progress
+    with scraping_lock:
+        scraping_progress["current"] = current or 0
+        scraping_progress["total"] = total or 0
+        scraping_progress["current_url"] = url
+        scraping_progress["scraped"] = scraped or 0
+        scraping_progress["failed"] = failed or 0
+        scraping_progress["skipped"] = skipped or 0
+        scraping_progress["updated"] = updated or 0
+
+
+@app.get("/api/scrape/status")
+def get_scraping_status():
+    """
+    Get current scraping progress status.
+    
+    Returns:
+        Current scraping progress information
+    """
+    global scraping_progress
+    with scraping_lock:
+        return {
+            "is_running": scraping_progress["is_running"],
+            "current": scraping_progress.get("current", 0) or 0,
+            "total": scraping_progress.get("total", 0) or 0,
+            "scraped": scraping_progress.get("scraped", 0) or 0,
+            "failed": scraping_progress.get("failed", 0) or 0,
+            "skipped": scraping_progress.get("skipped", 0) or 0,
+            "updated": scraping_progress.get("updated", 0) or 0,
+            "current_url": scraping_progress.get("current_url"),
+            "error": scraping_progress.get("error"),
+            "progress_percent": (scraping_progress.get("current", 0) / scraping_progress.get("total", 1) * 100) if scraping_progress.get("total", 0) > 0 else 0
+        }
 
 
 @app.get("/api/news")
@@ -484,12 +582,8 @@ def generate_all_backlinks(year: int, month: int, filename: str):
         thread_internal.join()
         thread_external.join()
         
-        # Save both to article file
-        if results["backlinks"]:
-            service.save_backlinks_to_article(year, month, filename, results["backlinks"])
-        
-        if results["external_backlinks"]:
-            service.save_external_backlinks_to_article(year, month, filename, results["external_backlinks"])
+        # Save both to article file in ONE operation to avoid race conditions
+        service.save_all_backlinks_to_article(year, month, filename, results["backlinks"], results["external_backlinks"])
         
         # Prepare response
         response = {

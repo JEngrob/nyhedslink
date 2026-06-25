@@ -5,7 +5,7 @@ import html
 import requests
 from datetime import datetime
 from pathlib import Path
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Callable
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
@@ -134,6 +134,188 @@ class NewsScraper:
             return True
         
         return False
+    
+    def _get_sitemap_state_path(self) -> Path:
+        """
+        Return the path to the sitemap state file.
+        
+        Returns:
+            Path to sitemap_state.json file
+        """
+        return DATA_DIR.parent / "sitemap_state.json"
+    
+    def _load_sitemap_state(self) -> dict:
+        """
+        Load the saved sitemap state from JSON file.
+        
+        Returns:
+            Dictionary with 'last_updated' and 'urls' keys, or empty dict if file doesn't exist
+        """
+        state_path = self._get_sitemap_state_path()
+        if not state_path.exists():
+            return {}
+        
+        try:
+            with open(state_path, 'r', encoding='utf-8') as f:
+                state = json.load(f)
+                return state
+        except Exception as e:
+            print(f"Warning: Could not load sitemap state: {e}")
+            return {}
+    
+    def _save_sitemap_state(self, urls: List[Tuple[str, Optional[str]]]) -> None:
+        """
+        Save the current sitemap state to JSON file.
+        
+        Args:
+            urls: List of tuples containing (url, lastmod) for all news URLs in sitemap
+        """
+        state_path = self._get_sitemap_state_path()
+        
+        # Convert list of tuples to dictionary
+        urls_dict = {}
+        for url, lastmod in urls:
+            urls_dict[url] = lastmod
+        
+        state = {
+            "last_updated": datetime.now().isoformat(),
+            "urls": urls_dict
+        }
+        
+        try:
+            # Ensure parent directory exists
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            
+            with open(state_path, 'w', encoding='utf-8') as f:
+                json.dump(state, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            print(f"Warning: Could not save sitemap state: {e}")
+    
+    def _build_state_from_local_files(self) -> None:
+        """
+        Build sitemap state from existing local JSON files.
+        This is used when sitemap_state.json doesn't exist but we already have scraped articles.
+        """
+        print("Building sitemap state from existing local files...")
+        
+        urls_dict = {}
+        
+        # Iterate through all year/month directories
+        if DATA_DIR.exists():
+            for year_dir in DATA_DIR.iterdir():
+                if year_dir.is_dir() and year_dir.name.isdigit():
+                    for month_dir in year_dir.iterdir():
+                        if month_dir.is_dir():
+                            for json_file in month_dir.glob("*.json"):
+                                try:
+                                    with open(json_file, 'r', encoding='utf-8') as f:
+                                        article = json.load(f)
+                                    url = article.get('url')
+                                    lastmod = article.get('last_modified')
+                                    if url:
+                                        urls_dict[url] = lastmod
+                                except Exception as e:
+                                    print(f"Warning: Could not read {json_file}: {e}")
+        
+        if urls_dict:
+            state = {
+                "last_updated": datetime.now().isoformat(),
+                "urls": urls_dict
+            }
+            
+            state_path = self._get_sitemap_state_path()
+            try:
+                state_path.parent.mkdir(parents=True, exist_ok=True)
+                with open(state_path, 'w', encoding='utf-8') as f:
+                    json.dump(state, f, ensure_ascii=False, indent=2)
+                print(f"Built sitemap state with {len(urls_dict)} URLs from local files")
+            except Exception as e:
+                print(f"Warning: Could not save sitemap state: {e}")
+        else:
+            print("No local files found to build state from")
+    
+    def get_new_or_updated_urls(self, year: Optional[int] = None) -> List[Tuple[str, Optional[str]]]:
+        """
+        Compare current sitemap with saved state and return only new or updated URLs.
+        
+        Args:
+            year: Filter articles by year (e.g., 2025). If None, checks all years.
+        
+        Returns:
+            List of tuples containing (url, lastmod) for new or updated news articles,
+            sorted by lastmod date (newest first).
+        """
+        # Get all current URLs from sitemap
+        current_urls = self.get_sitemap_urls(year=year)
+        
+        # Load saved state
+        saved_state = self._load_sitemap_state()
+        saved_urls = saved_state.get('urls', {})
+        
+        # If no saved state exists, try to build it from local files
+        if not saved_urls:
+            self._build_state_from_local_files()
+            # Reload state after building
+            saved_state = self._load_sitemap_state()
+            saved_urls = saved_state.get('urls', {})
+        
+        # If still no saved state, return all URLs as new
+        if not saved_urls:
+            return current_urls
+        
+        # Find new or updated URLs
+        new_or_updated = []
+        
+        for url, lastmod in current_urls:
+            saved_lastmod = saved_urls.get(url)
+            
+            # If URL not in saved state, it's new
+            if saved_lastmod is None:
+                new_or_updated.append((url, lastmod))
+                continue
+            
+            # If lastmod is None in current sitemap, treat as potentially updated
+            if lastmod is None:
+                new_or_updated.append((url, lastmod))
+                continue
+            
+            # Compare lastmod dates
+            try:
+                # Parse current lastmod
+                if 'T' in lastmod:
+                    current_date = datetime.fromisoformat(lastmod.replace('Z', '+00:00'))
+                else:
+                    current_date = datetime.strptime(lastmod[:10], '%Y-%m-%d')
+                
+                # Parse saved lastmod
+                if 'T' in saved_lastmod:
+                    saved_date = datetime.fromisoformat(saved_lastmod.replace('Z', '+00:00'))
+                else:
+                    saved_date = datetime.strptime(saved_lastmod[:10], '%Y-%m-%d')
+                
+                # If current date is newer, it's updated
+                if current_date > saved_date:
+                    new_or_updated.append((url, lastmod))
+            except Exception:
+                # If we can't parse dates, treat as potentially updated
+                new_or_updated.append((url, lastmod))
+        
+        # Sort by lastmod date (newest first)
+        def sort_key(item):
+            url, lastmod = item
+            if lastmod is None:
+                return datetime.min
+            try:
+                if 'T' in lastmod:
+                    return datetime.fromisoformat(lastmod.replace('Z', '+00:00'))
+                else:
+                    return datetime.strptime(lastmod[:10], '%Y-%m-%d')
+            except:
+                return datetime.min
+        
+        new_or_updated.sort(key=sort_key, reverse=True)
+        
+        return new_or_updated
     
     def scrape_article(self, url: str, lastmod: Optional[str] = None) -> Optional[NewsArticle]:
         """
@@ -768,25 +950,21 @@ class NewsScraper:
         
         return filepath
     
-    def scrape_all(self, clear_existing: bool = False, years: List[int] = None) -> dict:
+    def scrape_all(self, clear_existing: bool = False, years: List[int] = None, progress_callback: Optional[Callable] = None) -> dict:
         """
-        Scrape all news articles from specified years from sitemap.
+        Scrape new or updated news articles from specified years from sitemap.
+        Only scrapes articles that are new or have been updated since last scraping.
         Articles are sorted by lastmod date (newest first).
-        Only overwrites existing articles if their last_modified date has changed.
         
         Args:
             clear_existing: If True, delete all existing scraped articles before scraping new ones.
                             Default is False to preserve existing articles.
             years: List of years to scrape (e.g., [2024, 2025, 2026]). 
-                   Default is [2025] for backward compatibility.
+                   If None, scrape ALL years (no year filter).
         
         Returns:
             Dictionary with scraping results
         """
-        # Default to 2025 if no years specified
-        if years is None:
-            years = [2025]
-        
         # Clear existing scrapes if requested
         if clear_existing:
             print("Clearing existing scraped articles...")
@@ -795,89 +973,101 @@ class NewsScraper:
                 if DATA_DIR.exists():
                     shutil.rmtree(DATA_DIR)
                     DATA_DIR.mkdir(parents=True, exist_ok=True)
+                # Also clear sitemap state when clearing existing
+                state_path = self._get_sitemap_state_path()
+                if state_path.exists():
+                    state_path.unlink()
                 print("Existing articles cleared.")
             except Exception as e:
                 print(f"Warning: Could not clear existing articles: {e}")
         
+        # Get new or updated URLs
         all_urls = []
-        for year in years:
-            print(f"Fetching sitemap for articles from {year}...")
-            urls = self.get_sitemap_urls(year=year)
-            print(f"Found {len(urls)} news URLs from {year}")
-            all_urls.extend(urls)
+        if years is None:
+            # No year filter - get all new/updated URLs
+            print("Checking sitemap for new/updated articles (all years)...")
+            urls = self.get_new_or_updated_urls(year=None)
+            print(f"Found {len(urls)} new/updated news URLs")
+            all_urls = urls
+        else:
+            # Filter by specific years
+            for year in years:
+                print(f"Checking sitemap for new/updated articles from {year}...")
+                urls = self.get_new_or_updated_urls(year=year)
+                print(f"Found {len(urls)} new/updated news URLs from {year}")
+                all_urls.extend(urls)
         
         print(f"\nTotal URLs to scrape: {len(all_urls)}")
+        
+        # Initialize progress callback with total count
+        if progress_callback:
+            progress_callback(0, len(all_urls), None, 0, 0, 0, 0)
         
         scraped = 0
         failed = 0
         skipped = 0
         updated = 0
+        successfully_scraped_urls = []  # Track URLs that were successfully scraped
+        
+        # Load saved state to determine if URLs are new or updated
+        saved_state = self._load_sitemap_state()
+        saved_urls = saved_state.get('urls', {})
         
         for i, (url, lastmod) in enumerate(all_urls, 1):
-            print(f"Scraping {i}/{len(all_urls)}: {url}")
+            # Check if this is a new URL or an update (without making HTTP request)
+            is_new = url not in saved_urls
             
-            # Scrape the article first
+            print(f"{'Scraping' if is_new else 'Updating'} {i}/{len(all_urls)}: {url}")
+            
+            # Update progress callback
+            if progress_callback:
+                progress_callback(i, len(all_urls), url, scraped, failed, skipped, updated)
+            
+            # Scrape the article
             article = self.scrape_article(url, lastmod)
             
             if not article:
                 failed += 1
                 print(f"  -> Failed to scrape")
-                continue
-            
-            # Determine file path based on article's publication_date (now extracted from HTML)
-            parsed_url = urlparse(url)
-            path_parts = [p for p in parsed_url.path.split('/') if p]
-            slug = path_parts[-1] if path_parts else None
-            
-            if not slug:
-                failed += 1
-                print(f"  -> Failed to get slug from URL")
-                continue
-            
-            year_month = (article.year, article.month)
-            existing_file = DATA_DIR / str(year_month[0]) / f"{year_month[1]:02d}" / f"{slug}.json"
-            
-            # Check if file exists and if we should skip or update
-            should_skip = False
-            if existing_file.exists() and lastmod:
-                try:
-                    with open(existing_file, 'r', encoding='utf-8') as f:
-                        existing_article = json.load(f)
-                    
-                    existing_lastmod = existing_article.get('last_modified')
-                    if existing_lastmod:
-                        try:
-                            if 'T' in existing_lastmod:
-                                existing_date = datetime.fromisoformat(existing_lastmod.replace('Z', '+00:00'))
-                            else:
-                                existing_date = datetime.strptime(existing_lastmod[:10], '%Y-%m-%d')
-                            
-                            if 'T' in lastmod:
-                                sitemap_date = datetime.fromisoformat(lastmod.replace('Z', '+00:00'))
-                            else:
-                                sitemap_date = datetime.strptime(lastmod[:10], '%Y-%m-%d')
-                            
-                            # Compare dates - only skip if dates are the same
-                            if existing_date == sitemap_date:
-                                print(f"  -> Skipping (already exists with same last_modified)")
-                                skipped += 1
-                                should_skip = True
-                            else:
-                                print(f"  -> Updating (last_modified changed: {existing_lastmod} -> {lastmod})")
-                                updated += 1
-                        except:
-                            print(f"  -> Updating (could not parse dates)")
-                            updated += 1
-                except Exception as e:
-                    print(f"  -> Warning: Could not read existing file: {e}, will overwrite")
-            
-            if should_skip:
+                if progress_callback:
+                    progress_callback(i, len(all_urls), url, scraped, failed, skipped, updated)
                 continue
             
             # Save article
             self.save_article(article)
-            scraped += 1
-            print(f"  -> Saved successfully")
+            successfully_scraped_urls.append((url, lastmod))  # Track successful scrape
+            
+            if is_new:
+                scraped += 1
+                print(f"  -> New article saved")
+            else:
+                updated += 1
+                print(f"  -> Updated successfully")
+            
+            # Update progress after saving
+            if progress_callback:
+                progress_callback(i, len(all_urls), url, scraped, failed, skipped, updated)
+        
+        # After scraping, update sitemap state with successfully scraped URLs
+        # Only add URLs that were actually scraped to avoid marking failed URLs as "done"
+        print("\nUpdating sitemap state...")
+        
+        # Merge existing state with newly scraped URLs
+        existing_state = self._load_sitemap_state()
+        existing_urls = existing_state.get('urls', {})
+        
+        # Add successfully scraped URLs to state
+        for url, lastmod in successfully_scraped_urls:
+            existing_urls[url] = lastmod
+        
+        # Save merged state
+        merged_urls = [(url, lastmod) for url, lastmod in existing_urls.items()]
+        self._save_sitemap_state(merged_urls)
+        print(f"Sitemap state updated with {len(merged_urls)} URLs ({len(successfully_scraped_urls)} new/updated)")
+        
+        # Final progress update
+        if progress_callback:
+            progress_callback(len(all_urls), len(all_urls), None, scraped, failed, skipped, updated)
         
         return {
             'total': len(all_urls),

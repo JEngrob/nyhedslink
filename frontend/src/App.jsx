@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import ReactMarkdown from 'react-markdown'
 import './App.css'
 
-const API_BASE = 'http://localhost:8000'
+const API_BASE = 'http://localhost:8002'
 
 // Helper function to decode HTML entities, including non-standard ones like &oeslash;
 const decodeHtmlEntities = (text) => {
@@ -26,6 +26,7 @@ function App() {
   const [articles, setArticles] = useState([])
   const [loading, setLoading] = useState(false)
   const [scraping, setScraping] = useState(false)
+  const [scrapingProgress, setScrapingProgress] = useState(null)
   const [stats, setStats] = useState(null)
   const [selectedYear, setSelectedYear] = useState(null)
   const [selectedMonth, setSelectedMonth] = useState(null)
@@ -110,23 +111,72 @@ function App() {
 
   const startScraping = async () => {
     setScraping(true)
+    setScrapingProgress(null)
+    
+    let pollInterval = null
+    
     try {
+      // Start scraping
       const response = await fetch(`${API_BASE}/api/scrape`, {
         method: 'POST'
       })
-      const data = await response.json()
-      let message = `Scraping completed!\nScraped: ${data.results.scraped}\nFailed: ${data.results.failed}\nSkipped: ${data.results.skipped}`
-      if (data.results.updated !== undefined) {
-        message += `\nUpdated: ${data.results.updated}`
+      
+      if (!response.ok) {
+        throw new Error('Failed to start scraping')
       }
-      alert(message)
-      fetchStats()
-      fetchNews()
+      
+      // Poll for progress
+      pollInterval = setInterval(async () => {
+        try {
+          const statusResponse = await fetch(`${API_BASE}/api/scrape/status`)
+          const status = await statusResponse.json()
+          
+          setScrapingProgress(status)
+          
+          // If scraping is done, stop polling
+          if (!status.is_running) {
+            if (pollInterval) {
+              clearInterval(pollInterval)
+              pollInterval = null
+            }
+            setScraping(false)
+            
+            // Show completion message
+            const updated = status.updated ?? 0
+            const scraped = status.scraped ?? 0
+            const failed = status.failed ?? 0
+            const skipped = status.skipped ?? 0
+            
+            let message = `Opdatering fuldført!\nOpdateret: ${updated}\nScrapet: ${scraped}\nFejlet: ${failed}\nSprunget over: ${skipped}`
+            if (status.error) {
+              message += `\n\nFejl: ${status.error}`
+            }
+            alert(message)
+            
+            // Refresh data
+            fetchStats()
+            fetchNews()
+            
+            // Clear progress after a moment
+            setTimeout(() => setScrapingProgress(null), 2000)
+          }
+        } catch (error) {
+          console.error('Error polling scraping status:', error)
+          if (pollInterval) {
+            clearInterval(pollInterval)
+            pollInterval = null
+          }
+          setScraping(false)
+        }
+      }, 500) // Poll every 500ms
     } catch (error) {
       console.error('Error starting scraping:', error)
-      alert('Error starting scraping')
-    } finally {
+      alert('Fejl ved start af opdatering')
       setScraping(false)
+      setScrapingProgress(null)
+      if (pollInterval) {
+        clearInterval(pollInterval)
+      }
     }
   }
 
@@ -255,26 +305,34 @@ function App() {
       }
 
       const data = await response.json()
-      
-      // Refresh article data to include new backlinks
-      await fetchNews()
-      
-      // If this article is currently selected, refresh it
-      if (selectedArticle && selectedArticle.year === article.year && 
-          selectedArticle.month === article.month && 
-          getFilenameFromUrl(selectedArticle.url) === filename) {
-        // Fetch updated article
-        try {
-          const articleResponse = await fetch(
-            `${API_BASE}/api/news/${article.year}/${monthFormatted}/${filename}`
-          )
-          if (articleResponse.ok) {
-            const updatedArticle = await articleResponse.json()
-            setSelectedArticle(updatedArticle)
+
+      // Update articles list locally with new backlinks
+      setArticles(prevArticles =>
+        prevArticles.map(a => {
+          if (a.year === article.year && a.month === article.month && getFilenameFromUrl(a.url) === filename) {
+            return {
+              ...a,
+              backlinks: data.backlinks || a.backlinks || [],
+              external_backlinks: data.external_backlinks || a.external_backlinks || [],
+              backlinks_generated_at: data.backlinks && data.backlinks.length > 0 ? new Date().toISOString() : a.backlinks_generated_at,
+              external_backlinks_generated_at: data.external_backlinks && data.external_backlinks.length > 0 ? new Date().toISOString() : a.external_backlinks_generated_at
+            }
           }
-        } catch (error) {
-          console.error('Error refreshing selected article:', error)
-        }
+          return a
+        })
+      )
+
+      // Update selected article if it's open
+      if (selectedArticle && selectedArticle.year === article.year &&
+          selectedArticle.month === article.month &&
+          getFilenameFromUrl(selectedArticle.url) === filename) {
+        setSelectedArticle({
+          ...selectedArticle,
+          backlinks: data.backlinks || selectedArticle.backlinks || [],
+          external_backlinks: data.external_backlinks || selectedArticle.external_backlinks || [],
+          backlinks_generated_at: data.backlinks && data.backlinks.length > 0 ? new Date().toISOString() : selectedArticle.backlinks_generated_at,
+          external_backlinks_generated_at: data.external_backlinks && data.external_backlinks.length > 0 ? new Date().toISOString() : selectedArticle.external_backlinks_generated_at
+        })
       }
       
     } catch (error) {
@@ -292,15 +350,43 @@ function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Randers Nyheder</h1>
+        <h1>Generer backlinks til dine nyheder</h1>
         <button 
           onClick={startScraping} 
           disabled={scraping}
           className="scrape-button"
         >
-          {scraping ? 'Scraper...' : 'Start Scraping'}
+          {scraping ? 'Opdaterer...' : 'Opdater Scraping'}
         </button>
       </header>
+      
+      {scrapingProgress && scrapingProgress.is_running && (
+        <div className="scraping-progress">
+          <div className="progress-header">
+            <h3>Opdaterer nyheder...</h3>
+            <span className="progress-text">
+              {scrapingProgress.current} / {scrapingProgress.total} sider
+            </span>
+          </div>
+          <div className="progress-bar-container">
+            <div 
+              className="progress-bar" 
+              style={{ width: `${scrapingProgress.progress_percent || 0}%` }}
+            ></div>
+          </div>
+          <div className="progress-stats">
+            <span>Opdateret: {scrapingProgress.updated ?? 0}</span>
+            <span>Scrapet: {scrapingProgress.scraped ?? 0}</span>
+            <span>Fejlet: {scrapingProgress.failed ?? 0}</span>
+            <span>Sprunget over: {scrapingProgress.skipped ?? 0}</span>
+          </div>
+          {scrapingProgress.current_url && (
+            <div className="progress-current-url">
+              Nuværende: {scrapingProgress.current_url}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="app-content">
         <aside className="sidebar">
@@ -385,7 +471,7 @@ function App() {
                             <span>Publiceret: {formatDate(article.publication_date)}</span>
                           </div>
                           <div className="article-card-actions">
-                            {article.backlinks && article.backlinks.length > 0 ? (
+                            {(article.backlinks && article.backlinks.length > 0) || (article.external_backlinks && article.external_backlinks.length > 0) ? (
                               <button
                                 className="backlink-button backlink-button-has-backlinks"
                                 onClick={(e) => {
@@ -393,9 +479,9 @@ function App() {
                                   setSelectedArticle(article)
                                 }}
                                 disabled={isLoading(getArticleId(article))}
-                                title="Klik for at se backlinks"
+                                title="Klik for at se links"
                               >
-                                {`Vis ${article.backlinks.length} backlink${article.backlinks.length !== 1 ? 's' : ''}`}
+                                {`Vis ${(article.backlinks?.length || 0) + (article.external_backlinks?.length || 0)} link${((article.backlinks?.length || 0) + (article.external_backlinks?.length || 0)) !== 1 ? 's' : ''}`}
                               </button>
                             ) : null}
                             <div className="provider-buttons">

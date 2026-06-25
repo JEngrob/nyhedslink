@@ -1,0 +1,463 @@
+
+====================================================================================================
+TEST CASE 1: POSTKASSE-ARTIKEL (Velgoerenhed)
+Expected: Links to Danmarks Indsamling, Lauritz.com, PostNord
+====================================================================================================
+
+====================================================================================================
+TESTING ARTICLE: Borgmester sætter kommunens sidste røde postkasse på auktion for Danmarks Indsamling 2026
+====================================================================================================
+
+----------------------------------------------------------------------------------------------------
+TEST 1: INTERNAL BACKLINKS
+----------------------------------------------------------------------------------------------------
+
+[BACKLINKS] Starter intern backlink-generering...
+
+????????????????????????????????????????????????????????????????????????????????
+? ? TRIN 1: S?GER I LOKALE SIDER (data/pages/)                                 ?
+?????????????????????????????????????????????????????????????????????????????????
+? Artikel: Borgmester s?tter kommunens sidste r?de postkasse p? auktion for Dan...?
+
+[PRE-ANALYSIS] Analyzing article type and key topics...
+[PRE-ANALYSIS] Article type: velgoerenhed
+[PRE-ANALYSIS] Key topics: Danmarks Indsamling 2026, auktion, postkasse, børn i glemte kriser, Rosa Lykke Yde
+[PRE-ANALYSIS] Geographic focus: Randers Kommune
+[PRE-ANALYSIS] Target audience: alle_borgere
+? S?geord (enhanced): danmarks, indsamling, auktion, postkasse, b?rn, glemte, kriser, rosa...?
+? Fundet: 4280 sider med match. V?lger de 15 bedste.                           ?
+????????????????????????????????????????????????????????????????????????????????
+? 1. [26] Frivillige inviterer b?rn og voksne til affaldsindsamling...         ?
+? 2. [25] Frivillige i Randers s?ger medborgere til affaldsindsamling...       ?
+? 3. [25] Reaktion p? budgetaftale. SF, ?, ?, L og Henriette Malland: Rande... ?
+? 4. [24] H?ring af forslag til budget 2025-2028 for Randers Kommune...        ?
+? 5. [22] B?rnefamilier bakkede op om affaldsindsamling...                     ?
+? 6. [21] Foreninger i Randers gjorde en forskel for naturen i 2020...         ?
+????????????????????????????????????????????????????????????????????????????????
+
+[SUBSITE EXTRACTION] Parsing subsite URLs from local pages...
+[VERIFY] Checking subsite from local page: https://no17.randers.dk/da/aktiviteter-events/genskabet...
+[VERIFY] OK - https://no17.randers.dk/da/aktiviteter-events/genskabet/
+[SUBSITE EXTRACTION] Found 1 verified subsite(s) from local pages
+
+[INSTITUTION IDENTIFICATION] Identifying institution names...
+[INSTITUTION IDENTIFICATION] Error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Resource exhausted. Please try again later. Please refer to https://cloud.google.com/vertex-ai/generative-ai/docs/error-code-429 for more details.', 'status': 'RESOURCE_EXHAUSTED'}}
+
+[GOOGLE SEARCH] Searching for subsites on *.randers.dk with multiple queries...
+[GOOGLE SEARCH] Running 3 subsite searches:
+  1. site:*.randers.dk sidste postkasse randers borgmester auktion
+  2. site:*.randers.dk randers borgmester auktion danmarks indsamling
+  3. site:*.randers.dk sidste postkasse randers
+
+[SUBSITE SEARCH 1/3] site:*.randers.dk sidste postkasse randers borgmester auktion
+[SUBSITE SEARCH 1] Error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Resource exhausted. Please try again later. Please refer to https://cloud.google.com/vertex-ai/generative-ai/docs/error-code-429 for more details.', 'status': 'RESOURCE_EXHAUSTED'}}
+
+[SUBSITE SEARCH 2/3] site:*.randers.dk randers borgmester auktion danmarks indsamling
+[GROUNDING] Search queries used: [' "randers borgmester" "auktion" "danmarks indsamling"']
+[SUBSITE SEARCH 2] Found 0 URLs
+
+[SUBSITE SEARCH 3/3] site:*.randers.dk sidste postkasse randers
+[GROUNDING] Search queries used: [' sidste tømnings tidspunkt postkasser Randers Kommune', ' postkasser tømningstider Randers Kommune']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHPRiBALq_W5...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHxPn6GJd7Pg...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEZntg86Cw1U...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHGQeFP0NR7W...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEfEctRL641N...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE8oXBStZ0nj...
+[SUBSITE SEARCH 3] Found 0 URLs
+
+[GOOGLE SEARCH] Total: 0 verified subsite(s) from 3 searches
+
+[COMBINED] Total candidates: 16 (15 local + 1 subsites from local pages + 0 subsites from institutions + 0 from Google Search)
+[SUBSITES] Subsites found from local pages:
+  - https://no17.randers.dk/da/aktiviteter-events/genskabet/
+--------------------------------------------------------------------------------
+[GEMINI INPUT] Sending 16 candidates (1 subsites + 15 local pages)
+[SUBSITES IN PROMPT]:
+  - https://no17.randers.dk/da/aktiviteter-events/genskabet/
+[GEMINI] Sending candidates to Gemini for evaluation...
+
+[RESULT] ======================================================================
+[RESULT] Generated 2 backlink(s)
+  1. (score=8) Foreninger i Randers kan samle affald og...
+     URL: https://www.randers.dk/affaldsnyheder/foreninger-kan-goere-en-forskel-for-naturen-og-tjene-penge-til-klubkassen/
+  2. (score=7) Find genbrugsguld i Randers Kommunes man...
+     URL: https://www.randers.dk/borger/bolig/affald-og-genbrug/randers-dit-genbrugsmekka/find-guldet-i-kommunens-genbrugsbutikker/
+================================================================================
+
+
+Generated 2 internal backlink(s)
+
+  1. Score: 8/10
+     Anchor: Foreninger i Randers kan samle affald og tjene penge til klubkassen
+     URL: https://www.randers.dk/affaldsnyheder/foreninger-kan-goere-en-forskel-for-naturen-og-tjene-penge-til-klubkassen/
+     Source: local
+
+  2. Score: 7/10
+     Anchor: Find genbrugsguld i Randers Kommunes mange genbrugsbutikker og støt samtidig et godt formål
+     URL: https://www.randers.dk/borger/bolig/affald-og-genbrug/randers-dit-genbrugsmekka/find-guldet-i-kommunens-genbrugsbutikker/
+     Source: local
+
+----------------------------------------------------------------------------------------------------
+TEST 2: EXTERNAL BACKLINKS
+----------------------------------------------------------------------------------------------------
+
+[EXTERNAL BACKLINKS] Starter ekstern backlink-generering...
+
+[ENTITY EXTRACTION] Identifying external entities mentioned in article...
+[ENTITY EXTRACTION] Found 3 entities:
+  - Organizations: Danmarks Indsamling
+  - Companies: PostNord, Lauritz.com
+
+[ENTITY WEBSITE SEARCH] Searching for official websites...
+[ENTITY WEBSITE SEARCH] Searching for 3 entities...
+
+[ENTITY SEARCH] Searching for: Danmarks Indsamling (type: organization)
+[ENTITY SEARCH] Found in known entities database: https://www.danmarksindsamling.dk
+[ENTITY SEARCH] Response: Den officielle hjemmeside er: https://www.danmarksindsamling.dk
+...
+[GROUNDING] Search queries used: ['Danmarks Indsamling official website']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFb3rl-esXNa...
+[ENTITY SEARCH] Found 1 URLs for Danmarks Indsamling (1 from text, 0 from grounding)
+[ENTITY SEARCH] Verifying: https://www.danmarksindsamling.dk...
+[ENTITY SEARCH] No verified URL found - trying constructed URL...
+[ENTITY SEARCH] Trying constructed URL: https://www.indsamling.dk
+[ENTITY SEARCH] ? VERIFIED (constructed URL): https://www.cancer.dk/indsamling/
+
+[ENTITY SEARCH] Searching for: PostNord (type: company)
+[ENTITY SEARCH] Found in known entities database: https://www.postnord.dk
+[ENTITY SEARCH] ? VERIFIED (known entity): https://www.postnord.dk/
+
+[ENTITY SEARCH] Searching for: Lauritz.com (type: company)
+[ENTITY SEARCH] Found in known entities database: https://www.lauritz.com
+[ENTITY SEARCH] ? VERIFIED (known entity): https://www.lauritz.com/da
+
+[ENTITY WEBSITE SEARCH] Total: 3 verified entity website(s)
+[EXTERNAL BACKLINKS] Found 3 entity-based candidates - prioritizing these
+[EXTERNAL BACKLINKS] Adding supplementary candidates from general search...
+
+[EXTERNAL GOOGLE SEARCH] Asking Gemini to generate multiple search queries...
+[EXTERNAL GOOGLE SEARCH] Generated 4 search queries:
+  1. Danmarks Indsamling officiel
+  2. PostNord postkasser udfasning
+  3. auktion velgørenhed Danmark
+  4. Randers Kommune indsamling 2023
+
+[SEARCH 1/4] Searching: Danmarks Indsamling officiel -site:randers.dk
+[SEARCH 1] Response: Okay, her er de mest relevante officielle kilder og hjemmesider relateret til Danmarks Indsamling, eksklusive randers.dk, med URL'erne angivet eksplicit:
+
+Den officielle hjemmeside er: https://www.dan...
+[GROUNDING] Search queries used: ['Danmarks Indsamling officiel site', 'Danmarks Indsamling hjemmeside']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGsc7h3hngA8...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE9snoI7_IL0...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEgQMrp2AsM-...
+[SEARCH 1] Found 1 URLs (1 from text, 0 from grounding)
+
+[SEARCH 2/4] Searching: PostNord postkasser udfasning -site:randers.dk
+[SEARCH 2] Error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Resource exhausted. Please try again later. Please refer to https://cloud.google.com/vertex-ai/generative-ai/docs/error-code-429 for more details.', 'status': 'RESOURCE_EXHAUSTED'}}
+
+[SEARCH 3/4] Searching: auktion velgørenhed Danmark -site:randers.dk
+[SEARCH 3] Response: Okay, jeg skal søge efter officielle kilder og hjemmesider relateret til auktioner og velgørenhed i Danmark, og ekskludere resultater fra randers.dk. Jeg skal prioritere officielle organisationshjemme...
+[GROUNDING] Search queries used: ['auktion velgørenhed Danmark -site:randers.dk', 'velgørenhedsauktioner Danmark -site:randers.dk', 'dansk velgørenhed auktion -site:randers.dk']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQG8BxoUOZOtp...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQELu1X15GOfJ...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEh-FaHWU4r9...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHjU-bOJI-ZO...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEaHfLZxSjFW...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEf0qM_ersvb...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEnyX-8IFXhj...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGZTE7KubDQG...
+[SEARCH 3] Found 0 URLs (0 from text, 0 from grounding)
+
+[SEARCH 4/4] Searching: Randers Kommune indsamling 2023 -site:randers.dk
+[SEARCH 4] Response: Okay, jeg skal søge efter officielle kilder og hjemmesider relateret til Randers Kommune indsamling 2023, men ekskludere randers.dk og skrive URL'erne eksplicit. Her er mine søgninger:
+
+Baseret på søg...
+[GROUNDING] Search queries used: ['Randers Kommune indsamling 2023 -site:randers.dk', 'indsamling 2023 Randers Kommune']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHLTmHop0AaR...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGX6YiGMpUon...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQG_ayNcWGaqT...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEGDU8pCXenh...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGoajLdlyxRe...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE8jZrtWatnR...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEZAjdulLzNv...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHhrQFX-t3qh...
+[SEARCH 4] Found 1 URLs (1 from text, 0 from grounding)
+
+[EXTERNAL GOOGLE SEARCH] Total: 0 verified external link(s) from 4 searches
+[EXTERNAL GOOGLE SEARCH] No results - trying fallback search based on title...
+[EXTERNAL GOOGLE SEARCH] Fallback query: Borgmester sætter kommunens sidste -site:randers.dk
+[GROUNDING] Search queries used: ['Borgmester sætter kommunens sidste site']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHhgxjgA2rkS...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEPQDi2Cx2tz...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHE2VIh5lq56...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGoFVE4B18Vy...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEWFi2CrYiAT...
+[EXTERNAL GOOGLE SEARCH] Fallback found 0 URLs (0 from text, 0 from grounding)
+[EXTERNAL GOOGLE SEARCH] After fallback: 0 candidate(s)
+
+[EXTERNAL BACKLINKS] Found 3 candidate(s)
+--------------------------------------------------------------------------------
+[GEMINI] Sending external candidates to Gemini for evaluation...
+
+[EXTERNAL RESULT] ======================================================================
+[EXTERNAL RESULT] Generated 1 external backlink(s)
+  1. (score=9) Støt Danmarks Indsamling 2026 og læs mer...
+     URL: https://www.cancer.dk/indsamling/
+================================================================================
+
+
+Generated 1 external backlink(s)
+
+  1. Score: 9/10
+     Anchor: Støt Danmarks Indsamling 2026 og læs mere om initiativet her
+     URL: https://www.cancer.dk/indsamling/
+     Source: entity_constructed_url
+
+====================================================================================================
+TEST COMPLETE
+====================================================================================================
+
+
+====================================================================================================
+TEST CASE 2: ROYAL RUN ARTIKEL (Event)
+Expected: Links to royalrun.dk, dgi.dk
+====================================================================================================
+
+====================================================================================================
+TESTING ARTICLE: Alle kan nu træne med frem mod Royal Run
+====================================================================================================
+
+----------------------------------------------------------------------------------------------------
+TEST 1: INTERNAL BACKLINKS
+----------------------------------------------------------------------------------------------------
+
+[BACKLINKS] Starter intern backlink-generering...
+
+????????????????????????????????????????????????????????????????????????????????
+? ? TRIN 1: S?GER I LOKALE SIDER (data/pages/)                                 ?
+?????????????????????????????????????????????????????????????????????????????????
+? Artikel: Alle kan nu tr?ne med frem mod Royal Run...                         ?
+
+[PRE-ANALYSIS] Analyzing article type and key topics...
+[PRE-ANALYSIS] Article type: event
+[PRE-ANALYSIS] Key topics: Royal Run 2026, fællestræning, Randers Kommune, motionsløb, Træn Med arrangementer
+[PRE-ANALYSIS] Geographic focus: Randers Kommune
+[PRE-ANALYSIS] Target audience: alle_borgere
+? S?geord (enhanced): royal, f?llestr?ning, randers, kommune, motionsl?b, tr?n, arrangementer, v?re...?
+? Fundet: 4496 sider med match. V?lger de 15 bedste.                           ?
+????????????????????????????????????????????????????????????????????????????????
+? 1. [33] H?ring af forslag om sammenl?gning af v?restederne Perron 4 og Sl... ?
+? 2. [29] Bev?gelse i Randers Nordby...                                        ?
+? 3. [29] Randers...                                                           ?
+? 4. [28] Royal Run Randers...                                                 ?
+? 5. [27] Tv?rg?ende elevfrav?rsstrategi for Randers Kommune...                ?
+? 6. [26] Tr?n Med...                                                          ?
+????????????????????????????????????????????????????????????????????????????????
+
+[SUBSITE EXTRACTION] Parsing subsite URLs from local pages...
+[VERIFY] Checking subsite from local page: https://musikskolen.randers.dk/randers-musikskole/ "Randers Musikskoles hjemmeside"...
+[VERIFY] FAILED - https://musikskolen.randers.dk/randers-musikskole/ "Randers Musikskoles hjemmeside" (not accessible)
+[SUBSITE EXTRACTION] Found 0 verified subsite(s) from local pages
+
+[INSTITUTION IDENTIFICATION] Identifying institution names...
+[INSTITUTION IDENTIFICATION] Error: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Resource exhausted. Please try again later. Please refer to https://cloud.google.com/vertex-ai/generative-ai/docs/error-code-429 for more details.', 'status': 'RESOURCE_EXHAUSTED'}}
+
+[GOOGLE SEARCH] Searching for subsites on *.randers.dk with multiple queries...
+[GOOGLE SEARCH] Running 3 subsite searches:
+  1. site:*.randers.dk royal randers træn være træne
+  2. site:*.randers.dk træn være træne frem uanset
+  3. site:*.randers.dk royal randers træn
+
+[SUBSITE SEARCH 1/3] site:*.randers.dk royal randers træn være træne
+[GROUNDING] Search queries used: [' royal randers træn være træne']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHu_rp6A4KKH...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEnZ3f7mkk-S...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGQrrCeroybW...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGNtaCrKFFD_...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEeqbz-aFbhX...
+[SUBSITE SEARCH 1] Found 0 URLs
+
+[SUBSITE SEARCH 2/3] site:*.randers.dk træn være træne frem uanset
+[GROUNDING] Search queries used: [' træn være træne frem uanset']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFTc0r3MNpso...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGEoTboBYbXm...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE4AL0FUdDbo...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHLM4QgGyx_q...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHczh0aCacLm...
+[SUBSITE SEARCH 2] Found 0 URLs
+
+[SUBSITE SEARCH 3/3] site:*.randers.dk royal randers træn
+[GROUNDING] Search queries used: [' royal randers træn']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGguPbT3HbgC...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHibFsBOOoqp...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFtsrdHRG1Zq...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQE0tdi3NJ3Fj...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFeVKgo9Omx9...
+[SUBSITE SEARCH 3] Found 0 URLs
+
+[GOOGLE SEARCH] Total: 0 verified subsite(s) from 3 searches
+
+[COMBINED] Total candidates: 15 (15 local + 0 subsites from local pages + 0 subsites from institutions + 0 from Google Search)
+--------------------------------------------------------------------------------
+[GEMINI INPUT] Sending 15 candidates (0 subsites + 15 local pages)
+[GEMINI] Sending candidates to Gemini for evaluation...
+
+[RESULT] ======================================================================
+[RESULT] Generated 4 backlink(s)
+  1. (score=10) Få mere information om 'Træn Med' initia...
+     URL: https://www.randers.dk/borger/fritid/faelles-indsatser/royal-run-randers/traen-med/
+  2. (score=9) Læs mere om Royal Run i Randers, den sto...
+     URL: https://www.randers.dk/borger/fritid/faelles-indsatser/royal-run-randers/
+  3. (score=7) Er du ung mellem 15 og 29? Deltag i et t...
+     URL: https://www.randers.dk/borger/fritid/faelles-indsatser/royal-run-randers/traen-med/traeningsforloeb-for-unge/
+  4. (score=7) Find muligheder for bevægelse og aktivit...
+     URL: https://www.randers.dk/borger/fritid/faelles-indsatser/bevaeg-dig-randers/bevaegelse-i-randers-nordby/
+================================================================================
+
+
+Generated 4 internal backlink(s)
+
+  1. Score: 10/10
+     Anchor: Få mere information om 'Træn Med' initiativet og find træningstider før og efter Royal Run.
+     URL: https://www.randers.dk/borger/fritid/faelles-indsatser/royal-run-randers/traen-med/
+     Source: local
+
+  2. Score: 9/10
+     Anchor: Læs mere om Royal Run i Randers, den store folkefest den 25. maj, og fællestræningerne.
+     URL: https://www.randers.dk/borger/fritid/faelles-indsatser/royal-run-randers/
+     Source: local
+
+  3. Score: 7/10
+     Anchor: Er du ung mellem 15 og 29? Deltag i et træningsforløb for unge tilknyttet udvalgte uddannelsesforløb.
+     URL: https://www.randers.dk/borger/fritid/faelles-indsatser/royal-run-randers/traen-med/traeningsforloeb-for-unge/
+     Source: local
+
+  4. Score: 7/10
+     Anchor: Find muligheder for bevægelse og aktiviteter i Randers Nordby gennem frivillige foreninger og aktører.
+     URL: https://www.randers.dk/borger/fritid/faelles-indsatser/bevaeg-dig-randers/bevaegelse-i-randers-nordby/
+     Source: local
+
+----------------------------------------------------------------------------------------------------
+TEST 2: EXTERNAL BACKLINKS
+----------------------------------------------------------------------------------------------------
+
+[EXTERNAL BACKLINKS] Starter ekstern backlink-generering...
+
+[ENTITY EXTRACTION] Identifying external entities mentioned in article...
+[ENTITY EXTRACTION] Found 4 entities:
+  - Organizations: Randers Freja Atletik & Motion, Sej & Stærk
+  - Events: Royal Run, Træn Med
+
+[ENTITY WEBSITE SEARCH] Searching for official websites...
+[ENTITY WEBSITE SEARCH] Searching for 4 entities...
+
+[ENTITY SEARCH] Searching for: Randers Freja Atletik & Motion (type: organization)
+[ENTITY SEARCH] Response: Den officielle hjemmeside er: Ikke tilgængelig i søgeresultaterne.
+...
+[GROUNDING] Search queries used: ['Randers Freja Atletik & Motion official website']
+[ENTITY SEARCH] Found 0 URLs for Randers Freja Atletik & Motion (0 from text, 0 from grounding)
+[ENTITY SEARCH] No verified URL found - trying constructed URL...
+[ENTITY SEARCH] Trying constructed URL: https://www.randersfrejaatletikmotion.dk
+
+[ENTITY SEARCH] Searching for: Sej & Stærk (type: organization)
+[ENTITY SEARCH] Response: Den officielle hjemmeside er: kontakt@sejogstaerk.dk
+...
+[GROUNDING] Search queries used: ['Sej & Stærk official website']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGlFgBBS-3Wz...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFoQ7oi_DJdm...
+[ENTITY SEARCH] Found 0 URLs for Sej & Stærk (0 from text, 0 from grounding)
+[ENTITY SEARCH] No verified URL found - trying constructed URL...
+[ENTITY SEARCH] Trying constructed URL: https://www.sejstaerk.dk
+
+[ENTITY SEARCH] Searching for: Royal Run (type: event)
+[ENTITY SEARCH] Found in known entities database: https://www.royalrun.dk
+[ENTITY SEARCH] ? VERIFIED (known entity): https://royalrun.dk/
+
+[ENTITY SEARCH] Searching for: Træn Med (type: event)
+[ENTITY SEARCH] Error searching for Træn Med: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'Resource exhausted. Please try again later. Please refer to https://cloud.google.com/vertex-ai/generative-ai/docs/error-code-429 for more details.', 'status': 'RESOURCE_EXHAUSTED'}}
+[ENTITY SEARCH] No verified URL found - trying constructed URL...
+[ENTITY SEARCH] Trying constructed URL: https://www.traenmed.dk
+
+[ENTITY WEBSITE SEARCH] Total: 1 verified entity website(s)
+[EXTERNAL BACKLINKS] Found 1 entity-based candidates - prioritizing these
+[EXTERNAL BACKLINKS] Adding supplementary candidates from general search...
+
+[EXTERNAL GOOGLE SEARCH] Asking Gemini to generate multiple search queries...
+[EXTERNAL GOOGLE SEARCH] Generated 4 search queries:
+  1. Royal Run officiel side
+  2. motionsløb sundhedsfremme Danmark
+  3. Træn Med arrangementer
+  4. Randers Kommune sundhedspolitik
+
+[SEARCH 1/4] Searching: Royal Run officiel side -site:randers.dk
+[SEARCH 1] Response: Okay, jeg skal finde officielle kilder og hjemmesider relateret til Royal Run, eksklusive randers.dk, og prioritere officielle organisationshjemmesider, statslige styrelser, landsdækkende foreninger o...
+[GROUNDING] Search queries used: ['Royal Run officiel side -site:randers.dk', 'Royal Run officiel hjemmeside', 'DGI Royal Run', 'store medier Royal Run']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGbq5H9myt9_...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFYyVoOcodH4...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGbD0eTYecjw...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFJWR9GlS5at...
+[SEARCH 1] Found 4 URLs (4 from text, 0 from grounding)
+
+[SEARCH 2/4] Searching: motionsløb sundhedsfremme Danmark -site:randers.dk
+[SEARCH 2] Response: Okay, her er et forsøg på at finde officielle kilder og hjemmesider relateret til motionsløb og sundhedsfremme i Danmark, eksklusive randers.dk, med URL'erne eksplicit angivet:
+
+Baseret på søgeresulta...
+[GROUNDING] Search queries used: ['motionsløb sundhedsfremme Danmark -site:randers.dk', 'officielle hjemmesider motionsløb Danmark', 'sundhedsfremme initiativer Danmark']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEMiSkdFmCJ8...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFymYFOMTY3b...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGM3nEF9sSTe...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFfVhUHTC_sK...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQENZFEUpqLAc...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEQnESwaR9xH...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHuEIFretoHx...
+[SEARCH 2] Found 3 URLs (3 from text, 0 from grounding)
+
+[SEARCH 3/4] Searching: Træn Med arrangementer -site:randers.dk
+[SEARCH 3] Response: Okay, her er et forsøg på at finde officielle kilder og hjemmesider relateret til "Træn Med" arrangementer, eksklusive randers.dk, og prioriteret efter din liste:
+
+Baseret på søgeresultaterne, her er ...
+[GROUNDING] Search queries used: ['Træn Med arrangementer OR OR', 'Træn Med arrangementer -site:randers.dk']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGlyALol6TaD...
+[SEARCH 3] Found 0 URLs (0 from text, 0 from grounding)
+
+[SEARCH 4/4] Searching: Randers Kommune sundhedspolitik -site:randers.dk
+[SEARCH 4] Response: Okay, jeg skal søge efter officielle kilder og hjemmesider relateret til Randers Kommunes sundhedspolitik, men eksklusive selve randers.dk. Jeg skal prioritere officielle organisationshjemmesider, sta...
+[GROUNDING] Search queries used: [' sundhedspolitik "Randers Kommune" -site:randers.dk', 'sundhedspolitik "Randers Kommune" -site:randers.dk']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFMOXzeiFsTK...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEPud0RTdmxz...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEJ2t8OoPKik...
+[SEARCH 4] Found 0 URLs (0 from text, 0 from grounding)
+
+[EXTERNAL GOOGLE SEARCH] Total: 0 verified external link(s) from 4 searches
+[EXTERNAL GOOGLE SEARCH] No results - trying fallback search based on title...
+[EXTERNAL GOOGLE SEARCH] Fallback query: Alle træne frem Royal -site:randers.dk
+[GROUNDING] Search queries used: ['officielle hjemmesider træne frem royal', 'træne frem royal']
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGy42YFihdiE...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEYhLjPH4bbf...
+[GROUNDING] Skipping Google redirect: https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFXqxy1HB40h...
+[EXTERNAL GOOGLE SEARCH] Fallback found 0 URLs (0 from text, 0 from grounding)
+[EXTERNAL GOOGLE SEARCH] After fallback: 0 candidate(s)
+
+[EXTERNAL BACKLINKS] Found 1 candidate(s)
+--------------------------------------------------------------------------------
+[GEMINI] Sending external candidates to Gemini for evaluation...
+
+[EXTERNAL RESULT] ======================================================================
+[EXTERNAL RESULT] Generated 1 external backlink(s)
+  1. (score=10) Læs mere om Royal Run og tilmeld dig mot...
+     URL: https://royalrun.dk/
+================================================================================
+
+
+Generated 1 external backlink(s)
+
+  1. Score: 10/10
+     Anchor: Læs mere om Royal Run og tilmeld dig motionsløbet her
+     URL: https://royalrun.dk/
+     Source: known_entity
+
+====================================================================================================
+TEST COMPLETE
+====================================================================================================
+

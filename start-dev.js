@@ -10,7 +10,7 @@ const fs = require('fs');
 const pythonPath = 'C:\\Users\\dq17877\\AppData\\Local\\Programs\\Python\\Python312\\python.exe';
 const pythonDir = 'C:\\Users\\dq17877\\AppData\\Local\\Programs\\Python\\Python312';
 const projectRoot = __dirname;
-const frontendUrl = 'http://localhost:5173';
+const frontendUrl = 'http://localhost:3002';
 
 // Prepend Python directory to PATH to ensure correct version is used
 const env = {
@@ -21,13 +21,13 @@ const env = {
 
 console.log('\n🚀 Starting Randers News Scraper\n');
 console.log('📱 Frontend:  ' + frontendUrl);
-console.log('🔧 Backend:   http://localhost:8000');
-console.log('📚 API Docs:  http://localhost:8000/docs\n');
+console.log('🔧 Backend:   http://localhost:8002');
+console.log('📚 API Docs:  http://localhost:8002/docs\n');
 console.log('Press Ctrl+C to stop all servers\n');
 
 // Start backend (without --reload during active scraping to prevent interruptions)
 // Use --reload for development, remove it during long-running scraping tasks
-const backendCmd = `"${pythonPath}" -m uvicorn backend.main:app --host 0.0.0.0 --port 8000`;
+const backendCmd = `"${pythonPath}" -m uvicorn backend.main:app --host 0.0.0.0 --port 8002`;
 const backend = exec(backendCmd, {
   cwd: projectRoot,
   shell: true,

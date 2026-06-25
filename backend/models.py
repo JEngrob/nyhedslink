@@ -1,6 +1,6 @@
 """Data models for news articles."""
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Dict
 from pydantic import BaseModel, Field, HttpUrl
 
 
@@ -28,7 +28,7 @@ class BacklinkResult(BaseModel):
     """Gemini's structured output for backlink evaluation."""
     backlinks: List[BacklinkCandidate] = Field(
         default_factory=list,
-        description="Liste af 0-5 backlinks, sorteret efter relevans (mest relevant foerst)"
+        description="Liste af 0-6 backlinks, sorteret efter relevans (mest relevant foerst)"
     )
 
 
@@ -44,7 +44,7 @@ class ExternalBacklinkResult(BaseModel):
     """Gemini's structured output for external backlink evaluation."""
     external_backlinks: List[ExternalBacklinkCandidate] = Field(
         default_factory=list,
-        description="Liste af 0-3 eksterne backlinks, sorteret efter relevans (mest relevant først)"
+        description="Liste af 0-5 eksterne backlinks, sorteret efter relevans (mest relevant først)"
     )
 
 
@@ -63,4 +63,42 @@ class NewsArticle(BaseModel):
     backlinks_generated_at: Optional[str] = None
     external_backlinks: Optional[List[BacklinkSuggestion]] = None
     external_backlinks_generated_at: Optional[str] = None
+
+
+class NamedEntities(BaseModel):
+    """Model for named entities extracted from article."""
+    organizations: List[str] = Field(
+        default_factory=list,
+        description="Eksterne organisationer nævnt i tekst (f.eks. 'Danmarks Indsamling', 'DGI')"
+    )
+    companies: List[str] = Field(
+        default_factory=list,
+        description="Virksomheder nævnt i tekst (f.eks. 'PostNord', 'Lauritz.com')"
+    )
+    events: List[str] = Field(
+        default_factory=list,
+        description="Events/programmer nævnt i tekst (f.eks. 'Royal Run', 'Kulturnatten')"
+    )
+    authorities: List[str] = Field(
+        default_factory=list,
+        description="Myndigheder nævnt i tekst (f.eks. 'Miljøstyrelsen', 'Region Midtjylland')"
+    )
+
+
+class ArticleAnalysis(BaseModel):
+    """Model for article pre-analysis result."""
+    article_type: str = Field(
+        description="Artikel-type: 'praktisk_service', 'event', 'politik', 'institution', 'velgoerenhed', 'andet'"
+    )
+    key_topics: List[str] = Field(
+        default_factory=list,
+        description="3-5 vigtigste emner/temaer i artiklen"
+    )
+    geographic_focus: Optional[str] = Field(
+        default=None,
+        description="Geografisk fokus hvis relevant (f.eks. 'Assentoft', 'Nordby', 'Hele Randers')"
+    )
+    target_audience: str = Field(
+        description="Target-bruger: 'alle_borgere', 'familier', 'idraetsinteresserede', 'erhvervsdrivende', 'andet'"
+    )
 

@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run dev)",
+      "Bash(grep:*)",
+      "Bash(python:*)",
+      "Bash(python3:*)",
+      "Bash(where:*)",
+      "Bash(/c/Users/dq17877/AppData/Local/Microsoft/WindowsApps/python3:*)",
+      "Bash(py:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(taskkill:*)",
+      "Bash(npx kill-port 8000)",
+      "Bash(lsof:*)",
+      "Bash(npm start)",
+      "Bash(kill:*)",
+      "Bash(npm run start)"
+    ]
+  }
+}
